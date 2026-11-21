@@ -39,7 +39,7 @@
     ]
   };
   /* ---------- Tema ---------- */
-  const UI_DEFAULT = { theme: 'hutan', custom: '#0f5c4e', mode: 'auto', hero: 'gradient', name: '', saveIcon: '🐰', seasonal: true, anim: true, bg: false, bgDim: 'mid', splash: true };
+  const UI_DEFAULT = { theme: 'hutan', custom: '#0f5c4e', mode: 'auto', hero: 'gradient', name: '', saveIcon: '🐰', seasonal: true, anim: true, bg: false, bgDim: 'mid', splash: true, style: 'aurora', chartType: 'list' };
   const THEMES = {
     hutan: { name: 'Hutan', l: ['#0f5c4e', '#1d7a5f'], d: ['#4fb49c', '#6cc6a0'] },
     samudra: { name: 'Samudra', l: ['#1f4e8c', '#2b6cb0'], d: ['#6fa8ef', '#5fc1e6'] },
@@ -154,8 +154,10 @@
 
   const mq = matchMedia('(prefers-color-scheme: dark)');
   function applyTheme(ui = S.ui) {
-    const dark = ui.mode === 'dark' || (ui.mode === 'auto' && mq.matches);
+    const aur = ui.style !== 'klasik';
+    const dark = aur || ui.mode === 'dark' || (ui.mode === 'auto' && mq.matches);
     const root = document.documentElement;
+    root.classList.toggle('aurora', aur);
     root.classList.toggle('dark', dark);
     const [b1, b2] = ui.seasonal ? SEASONS[seasonAt(today())][dark ? 'd' : 'l'] : themeColors(ui, dark);
     const ink = lum(mix(b1, b2, .5)) > .35 ? '#0b0b0b' : '#ffffff';
@@ -166,10 +168,18 @@
     const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = dark ? '#121211' : mix(b1, '#f4f3ef', .95);
   }
   mq.addEventListener && mq.addEventListener('change', () => { if (S.ui.mode === 'auto') applyTheme(); });
+  const capName = n => String(n || '').trim().replace(/\s+/g, ' ').replace(/(^|\s)(\S)/g, (m, a, b2) => a + b2.toLocaleUpperCase('id-ID'));
   const SI = () => (S.ui && S.ui.saveIcon) || '🐰';
   const timeGreet = () => { const h = new Date().getHours(); return h < 4 ? 'Selamat malam' : h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam'; };
   function heroHello() {
-    return `<div class="hello"><div class="hi">Hai, ${S.ui.name ? esc(S.ui.name) : 'kamu'} 👋</div><div class="sub">${timeGreet()} · ${S.ui.seasonal ? curSeason().e + ' ' + esc(curSeason().name) : SI() + ' semangat mencatat!'}</div></div>`;
+    const sk = typeof streak === 'function' && S.tx.length ? streak() : 0, v = vibe(), se = curSeason();
+    const hh = new Date(); const jam = `${pad(hh.getHours())}.${pad(hh.getMinutes())}`;
+    return `<div class="hello"><div class="hi">Hai, <b>${S.ui.name ? esc(S.ui.name) : 'Kamu'}</b> <i class="wv">✌️</i></div>
+      <div class="hchips">
+        <button class="vchip" data-info="${esc(`${v.chip} — sapaan sesuai jam sekarang (${jam}). ${tagline()}`)}">${v.chip}</button>
+        ${sk >= 2 ? `<button class="vchip" data-info="${esc(`🔥 Streak ${sk} hari: kamu mencatat pengeluaran ${sk} hari berturut-turut. Pertahankan!`)}">🔥 ${sk} hari</button>` : ''}
+        ${S.ui.seasonal ? `<button class="vchip" data-info="${esc(`${se.e} Tema ${se.name} sedang aktif. ${se.tip}`)}">${se.e} ${esc(se.name)}</button>` : ''}
+      </div></div>`;
   }
   function greeting() { return ''; }
   /* ---------- Foto latar ---------- */
@@ -186,19 +196,115 @@
     } catch (e) { toast('Gagal memuat foto'); return false; }
   }
   /* ---------- Splash sapaan ---------- */
+  // Sapaan & vibe ala Gen Z — berubah sesuai jam, kondisi keuangan, dan musim
+  function vibe() {
+    const h = new Date().getHours();
+    return h < 4 ? { chip: '🌙 Night owl mode', hi: 'Masih melek,' } : h < 11 ? { chip: '☀️ GM bestie', hi: 'Pagi,' } : h < 15 ? { chip: '🌤️ Lunch break era', hi: 'Siang,' } : h < 18 ? { chip: '🌇 Golden hour', hi: 'Sore,' } : h < 22 ? { chip: '🌆 After hours', hi: 'Malam,' } : { chip: '🌙 Night owl mode', hi: 'Belum tidur,' };
+  }
+  function streak() {
+    let n = 0, d = today();
+    if (!recorded(d)) d = addD(d, -1);
+    while (recorded(d) && n < 999) { n++; d = addD(d, -1); }
+    return n;
+  }
+  // Level api streak (terinspirasi api streak TikTok: warna berubah di hari-hari tertentu, abu-abu saat hampir padam)
+  const FLAMES = [
+    { min: 3, lv: 1, name: 'Api Oranye', tag: 'Baru nyala', cls: 'f1' },
+    { min: 7, lv: 2, name: 'Api Merah', tag: 'Seminggu', cls: 'f2' },
+    { min: 30, lv: 3, name: 'Api Pink', tag: 'Sebulan', cls: 'f3' },
+    { min: 60, lv: 4, name: 'Api Biru', tag: '2 bulan', cls: 'f4' },
+    { min: 90, lv: 5, name: 'Api Ungu', tag: '3 bulan', cls: 'f5' },
+    { min: 200, lv: 6, name: 'Api Pelangi', tag: 'Hampir setahun', cls: 'f6' },
+    { min: 365, lv: 7, name: 'Api Emas', tag: 'Setahun · Legend', cls: 'f7' }
+  ];
+  function flameInfo() {
+    const n = S.tx.length ? streak() : 0;
+    const cur = FLAMES.filter(f => n >= f.min).pop() || null;
+    const next = FLAMES.find(f => n < f.min) || null;
+    const todayDone = recorded(today());
+    return { n, cur, next, todayDone, grey: !!cur && !todayDone };
+  }
+  const flameHTML = (fi, big) => fi.cur ? `<span class="flame ${fi.grey ? 'fg' : fi.cur.cls}${big ? ' big' : ''}">🔥</span>` : `<span class="flame f0${big ? ' big' : ''}">✍️</span>`;
+  function streakDialog() {
+    const fi = flameInfo();
+    const prog = fi.next ? Math.min(100, (fi.n - (fi.cur ? fi.cur.min : 0)) / (fi.next.min - (fi.cur ? fi.cur.min : 0)) * 100) : 100;
+    dialog(`<div class="sk-head">${flameHTML(fi, true)}<div class="sk-n num">${fi.n}<small> hari</small></div>
+      <div class="sk-lv">${fi.cur ? `Level ${fi.cur.lv} · ${fi.cur.name} <span>(${fi.cur.tag})</span>` : 'Belum ada streak'}</div>
+      <p>${fi.grey ? '⚠️ Apimu abu-abu: hari ini belum ada catatan. Catat sebelum tengah malam biar nggak padam!' : fi.cur ? 'Kamu mencatat pengeluaran setiap hari tanpa putus. Keep it up! 🔥' : 'Catat pengeluaran 3 hari berturut-turut buat nyalain api pertamamu.'}</p>
+      ${fi.next ? `<div class="sk-bar"><i style="width:${prog}%"></i></div><small class="sk-next">${fi.next.min - fi.n} hari lagi menuju <b>${fi.next.name}</b> (${fi.next.min} hari)</small>` : '<small class="sk-next">Level maksimal tercapai 👑</small>'}</div>
+      <ul class="sk-list">${FLAMES.map(f => `<li class="${fi.n >= f.min ? 'got' : ''}"><span class="flame ${f.cls}">🔥</span><b>${f.name}</b><small>${f.min} hari · ${f.tag}</small><i>${fi.n >= f.min ? '✓' : '🔒'}</i></li>`).join('')}
+        <li class="${fi.grey ? 'got' : ''}"><span class="flame fg">🔥</span><b>Api Abu-abu</b><small>Hari ini belum nyatat · hampir padam</small><i>⚠️</i></li></ul>
+      <div class="actions">${fi.grey || !fi.todayDone ? '<button class="btn primary" data-catat>Catat sekarang</button>' : ''}<button class="btn ghost" data-x>Tutup</button></div>`, b => {
+      $('[data-x]', b).onclick = () => closeSheet('#dlg');
+      const c2 = $('[data-catat]', b); if (c2) c2.onclick = () => { closeSheet('#dlg'); openTx(null, 'out'); };
+    });
+  }
+  // Tap sekali ikon api: apresiasi (Gen Z suka divalidasi ✨)
+  function appreciate() {
+    const fi = flameInfo(), total = S.tx.filter(t => t.type !== 'init').length;
+    const active = new Set(S.tx.filter(t => t.type === 'out' || t.type === 'wd').map(t => t.date).concat(S.noSpend)).size;
+    const praise = ['Konsistensimu bikin iri 🔥', 'Kamu keren banget, serius 🫶', 'Main character energy ✨', 'Disiplin level dewa 🙌', 'Future you pasti bangga 🥹', 'Kamu bukti kebiasaan baik bisa dibangun 💪', 'Slay! Keuanganmu makin rapi 💅', 'Proud of you, bestie 🌟'];
+    const head = fi.grey ? `Apimu masih ${fi.n} hari! 🔥` : `Hore! 🎉 ${fi.n} hari berturut-turut`;
+    const body = fi.grey ? 'Hari ini belum ada catatan. Catat sekarang biar apinya nggak padam ya!' : `Kamu sudah mencatat keuanganmu ${fi.n} hari tanpa putus. ${praise[Math.floor(Math.random() * praise.length)]}`;
+    document.querySelectorAll('.appr').forEach(x => x.remove());
+    const el = document.createElement('div'); el.className = 'appr';
+    el.innerHTML = `<div class="ap-card">${flameHTML(fi, true)}<b>${esc(head)}</b><p>${esc(body)}</p>
+      <div class="ap-stats"><span><b class="num">${total}</b>catatan</span><span><b class="num">${active}</b>hari aktif</span><span><b>${fi.cur ? esc(fi.cur.name) : '—'}</b>level ${fi.cur ? fi.cur.lv : 0}</span></div>
+      ${fi.grey ? '<button class="mini primary" data-apcatat>Catat sekarang</button>' : ''}
+      <small>Tahan lama ikon api untuk lihat semua level 🔥</small></div>${fi.grey ? '' : '<i></i>'.repeat(18)}`;
+    document.body.appendChild(el);
+    const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
+    el.onclick = e => { if (e.target.closest('[data-apcatat]')) { close(); openTx(null, 'out'); return; } close(); };
+    setTimeout(close, 4200);
+  }
+  // Rayakan saat naik level api
+  function checkFlameLevelUp() {
+    const fi = flameInfo(); const lv = fi.cur ? fi.cur.lv : 0;
+    const prev = S.flameLv || 0;
+    if (lv > prev && fi.todayDone) {
+      S.flameLv = lv; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { }
+      if (lv >= 1) {
+        const el = document.createElement('div'); el.className = 'lvup';
+        el.innerHTML = `<div class="lv-in">${flameHTML(fi, true)}<small>Level up!</small><h2>${fi.cur.name}</h2><p>${fi.n} hari nyatat tanpa putus · ${fi.cur.tag}</p></div>${'<i></i>'.repeat(24)}`;
+        document.body.appendChild(el); el.onclick = () => el.remove(); setTimeout(() => el.remove(), 3200);
+      }
+    } else if (lv < prev) { S.flameLv = lv; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
+  }
+  function tagline() {
+    const pi = paceInfo(), T = pi.T, top = pi.items[0];
+    const pool = [];
+    if (top && top.L === 3) pool.push('Budget udah jebol 🫠 rem dulu ya, bestie');
+    else if (top && top.L >= 2) pool.push(`Budget tinggal dikit 😬 ${pi.left} hari lagi, kita bisa!`);
+    if (S.targets.save && T.savedNet >= S.targets.save) pool.push('Target nabung tembus. Slay 💅');
+    const t = today(); if (S.tx.length && !recorded(addD(t, -1)) && addD(t, -1) >= firstDate()) pool.push('Kemarin lupa nyatat ya? Spill dong 📝');
+    if (streak() >= 3) pool.push(`${streak()} hari nyatat terus. Konsisten parah 🔥`);
+    if (!pool.length) pool.push('Dompet aman, mental tenang ✨', 'No cap, nyatat itu self-care 🫶', 'Cuan dijaga, jajan dikontrol 😌', 'Pelan-pelan, yang penting kecatat ✍️', 'Kamu lagi on track, keep going 🚀', 'Checkout boleh, asal masuk budget 🛒');
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
   function splash() {
     if (!S.ui.splash || !S.onboarded) return;
     try { if (sessionStorage.getItem('dk-splash')) return; sessionStorage.setItem('dk-splash', '1'); } catch (e) { }
-    const se = curSeason();
-    const el = document.createElement('div'); el.className = 'splash'; el.innerHTML = `<div class="sp-in">
-      <div class="sp-e">${S.ui.seasonal ? se.e : SI()}</div>
-      <div class="sp-hi">Hai, ${S.ui.name ? esc(S.ui.name) : 'kamu'}! 👋</div>
-      <div class="sp-sub">${timeGreet()}. Yuk cek keuanganmu hari ini.</div>
-      ${S.ui.seasonal ? `<div class="sp-tip">${se.e} <b>${esc(se.name)}</b><br>${esc(se.tip)}</div>` : ''}
-    </div>${S.ui.seasonal && S.ui.anim ? particles().replace('class="parts"', 'class="parts big"') : ''}`;
+    const se = curSeason(), v = vibe(), name = S.ui.name || 'Kamu';
+    const [ra, rb] = [ymd(new Date(now.getFullYear(), now.getMonth(), 1)), ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0))];
+    const bal = openingBalance(ra) + totals(txIn([ra, rb])).net, sk = streak();
+    const letters = [...name].map((c, i) => `<span style="animation-delay:${.25 + i * .05}s">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('');
+    const el = document.createElement('div'); el.className = 'splash2';
+    el.innerHTML = `<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grain"></div>
+      <div class="sp2">
+        <div class="sp-chip">${v.chip}</div>
+        <div class="sp-hey">${v.hi}</div>
+        <h1 class="sp-name">${letters}<i class="wave">${S.ui.seasonal ? se.e : '✌️'}</i></h1>
+        <p class="sp-line">${esc(tagline())}</p>
+        <div class="sp-stats">
+          <div><small>${esc((S.ui.balLabel || BAL_LABELS[0]).replace(/^\S+\s/, ''))}</small><b class="num">${fmtShort(bal).replace('−', '-')}</b></div>
+          <div><small>Streak mencatat</small><b>${(() => { const fi = flameInfo(); return fi.cur ? `${flameHTML(fi)} ${sk} hari` : '✍️ Mulai hari ini'; })()}</b></div>
+        </div>
+        ${S.ui.seasonal ? `<div class="sp-season"><span>${se.e}</span><div><b>Tema ${esc(se.name)}</b><br>${esc(se.tip)}</div></div>` : ''}
+      </div>
+      <div class="sp-foot"><span>Tap buat masuk →</span><div class="sp-bar"><i></i></div></div>`;
     document.body.appendChild(el);
-    const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 450); };
-    el.onclick = close; setTimeout(close, 2300);
+    const close = () => { if (el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), 500); };
+    el.onclick = close; setTimeout(close, 3400);
   }
   /* ---------- Saldo awal ---------- */
   function initDialog(onDone) {
@@ -239,7 +345,7 @@
         <p style="font-size:12px;margin-top:10px">Tema <b>Musiman</b> berganti otomatis sepanjang tahun: Ramadan, Lebaran, 17 Agustus, Halloween, Natal, dan lainnya.</p>`
     ];
     const collect = () => {
-      if (step === 0) st.name = ($('#obName', el).value || '').trim();
+      if (step === 0) st.name = capName($('#obName', el).value);
       if (step === 1) st.cash = parseMoney($('#obCash', el).value);
       if (step === 2) $$('[data-pot]', el).forEach(i => st.pots[i.dataset.pot] = parseMoney(i.value));
     };
@@ -254,7 +360,7 @@
         Object.entries(st.pots).forEach(([k, v]) => { if (v > 0) S.tx.push({ id: uid(), created: Date.now(), type: 'init', cat: k, amount: v, date: d }); });
       }
       S.onboarded = true; save(); applyTheme(); el.classList.add('out'); setTimeout(() => el.remove(), 400); render();
-      toast(`Siap, ${st.name || 'kamu'}! Ketuk + untuk mencatat transaksi pertama.`);
+      toast(`Siap, ${st.name || 'Kamu'}! Ketuk + untuk mencatat transaksi pertama.`);
     };
     const draw = () => {
       el.innerHTML = `<div class="ob-card"><div class="ob-dots">${steps.map((_, i) => `<i class="${i === step ? 'on' : i < step ? 'done' : ''}"></i>`).join('')}</div>
@@ -277,7 +383,9 @@
       dialog(`<h3>🎨 Tema & personalisasi</h3>
         <label class="lbl" for="uiName">Nama panggilan</label>
         <input id="uiName" maxlength="24" placeholder="mis. Cindy" value="${esc(U.name)}">
-        <label class="lbl">🗓️ Tema musiman otomatis</label>
+        <label class="lbl">Gaya tampilan</label>
+        <div class="seg" id="uiStyle"><button type="button" data-st="aurora" class="${U.style !== 'klasik' ? 'on' : ''}">🌌 Aurora</button><button type="button" data-st="klasik" class="${U.style === 'klasik' ? 'on' : ''}">🤍 Klasik</button></div>
+        <label class="lbl">🗓️ Tema musiman</label>
         <div class="seg" id="uiSeason"><button type="button" data-s="0" class="${U.seasonal ? '' : 'on'}">Mati</button><button type="button" data-s="1" class="${U.seasonal ? 'on' : ''}">Aktif · ${curSeason().e} ${esc(curSeason().name)}</button></div>
         ${U.seasonal ? `<div class="seg" id="uiAnim" style="margin-top:6px"><button type="button" data-a="0" class="${U.anim ? '' : 'on'}">Tanpa animasi</button><button type="button" data-a="1" class="${U.anim ? 'on' : ''}">✨ Dengan animasi</button></div>` : ''}
         <button type="button" class="link" id="seasonCal" style="padding:6px 0">📅 Lihat kalender tema ${new Date().getFullYear()} →</button>
@@ -293,6 +401,8 @@
           <div style="flex:1;display:flex;flex-direction:column;gap:6px"><label class="btn ghost" style="text-align:center">📷 Pilih foto<input type="file" id="bgFile" accept="image/*" class="hidden"></label>
           ${U.bg ? '<button type="button" class="btn ghost danger" data-bgdel>Hapus foto</button>' : ''}</div></div>
         ${U.bg ? `<div class="seg" id="uiDim" style="margin-top:8px">${[['soft', 'Foto jelas'], ['mid', 'Seimbang'], ['strong', 'Foto samar']].map(([k, t]) => `<button type="button" data-d="${k}" class="${U.bgDim === k ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
+        <label class="lbl">Sebutan saldo di Beranda</label>
+        <div class="chips" id="uiBal">${BAL_LABELS.map(l => `<button type="button" class="chip ${(U.balLabel || BAL_LABELS[0]) === l ? 'on' : ''}" data-bl="${esc(l)}">${l}</button>`).join('')}</div>
         <label class="lbl">Sapaan saat membuka aplikasi</label>
         <div class="seg" id="uiSplash"><button type="button" data-sp="0" class="${U.splash ? '' : 'on'}">Mati</button><button type="button" data-sp="1" class="${U.splash ? 'on' : ''}">👋 Tampilkan</button></div>
         <label class="lbl">Ikon tabungan</label>
@@ -305,8 +415,10 @@
           U.theme = x.dataset.th; U.seasonal = false; live(); draw(); });
         $('#uiColor', b).oninput = e => { U.custom = e.target.value; U.theme = 'custom'; U.seasonal = false; live(); const i = $('.sw.custom i', b); i.style.background = U.custom; $$('.sw', b).forEach(s2 => s2.classList.toggle('on', s2.dataset.th === 'custom')); };
         $('#uiColor', b).onchange = () => draw();
+        $$('#uiStyle [data-st]', b).forEach(x => x.onclick = () => { U.style = x.dataset.st; live(); draw(); });
         $$('#uiSeason [data-s]', b).forEach(x => x.onclick = () => { U.seasonal = x.dataset.s === '1'; live(); draw(); });
         $$('#uiAnim [data-a]', b).forEach(x => x.onclick = () => { U.anim = x.dataset.a === '1'; $$('#uiAnim [data-a]', b).forEach(y => y.classList.toggle('on', y === x)); });
+        $$('#uiBal [data-bl]', b).forEach(x => x.onclick = () => { U.balLabel = x.dataset.bl; $$('#uiBal [data-bl]', b).forEach(y => y.classList.toggle('on', y === x)); });
         $$('#uiSplash [data-sp]', b).forEach(x => x.onclick = () => { U.splash = x.dataset.sp === '1'; $$('#uiSplash [data-sp]', b).forEach(y => y.classList.toggle('on', y === x)); });
         $$('#uiDim [data-d]', b).forEach(x => x.onclick = () => { U.bgDim = x.dataset.d; live(); $$('#uiDim [data-d]', b).forEach(y => y.classList.toggle('on', y === x)); });
         $('#bgFile', b).onchange = async e => { const f = e.target.files[0]; if (f && await pickBg(f)) { U.bg = true; live(); draw(); } };
@@ -324,7 +436,7 @@
         $('[data-x]', b).onclick = () => { applyTheme(orig); closeSheet('#dlg'); };
         $('[data-reset]', b).onclick = () => { Object.assign(U, UI_DEFAULT, { name: U.name }); live(); draw(); };
         $('[data-ok]', b).onclick = () => {
-          U.name = $('#uiName', b).value.trim();
+          U.name = capName($('#uiName', b).value);
           const tb = S.cats.out.find(c => c.id === 'tabungan');
           if (tb && (tb.icon === orig.saveIcon || tb.icon === '🐷' || tb.icon === '🐰')) tb.icon = U.saveIcon;
           S.ui = U; save(); applyTheme(); closeSheet('#dlg'); render(); toast('Tema disimpan');
@@ -351,19 +463,21 @@
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
+      hadLocal = !!raw;
       if (raw) {
         const d = JSON.parse(raw);
         S = Object.assign(freshState(), d);
         if (!Array.isArray(S.tx)) S.tx = [];
         if (!S.targets) S.targets = { save: 0, spend: 0 };
-        S.ui = Object.assign({}, UI_DEFAULT, d.ui || {});
+        S.ui = Object.assign({}, UI_DEFAULT, d.ui || {}); S.ui.name = capName(S.ui.name);
         if (!S.reminder) S.reminder = { on: false, time: '20:00', mode: 'today' };
         if (!Array.isArray(S.noSpend)) S.noSpend = [];
         S.migr = d.migr || 0;
         migrate();
       }
-    } catch (e) { storageOk = false; }
+    } catch (e) { storageOk = false; hadLocal = false; }
   }
+  let hadLocal = false;
   // Tambahkan kategori/pos baru ke data lama tanpa mengubah kustomisasi pengguna
   function migrate() {
     if ((S.migr || 0) >= 3) return;
@@ -388,7 +502,30 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = true; }
     catch (e) { storageOk = false; toast('Gagal menyimpan ke penyimpanan HP'); }
-    syncReminder();
+    syncReminder(); mirrorSoon();
+  }
+  // Salinan kedua di IndexedDB + snapshot harian (7 hari terakhir) — jaring pengaman kalau localStorage hilang/rusak
+  let mirT = null;
+  function mirrorSoon() { clearTimeout(mirT); mirT = setTimeout(mirrorNow, 800); }
+  async function mirrorNow() {
+    if (!S.tx.length && !S.onboarded) return;
+    const snap = JSON.stringify(S);
+    await idbPut('mirror', snap);
+    const snaps = (await idbGet('snaps')) || {}; snaps[today()] = snap;
+    Object.keys(snaps).sort().slice(0, -7).forEach(k => delete snaps[k]);
+    await idbPut('snaps', snaps);
+  }
+  async function autoRecover(hadLocal) {
+    if (hadLocal && S.tx.length) return;
+    let raw = await idbGet('mirror');
+    if (!raw) { const sn = (await idbGet('snaps')) || {}; const k = Object.keys(sn).sort().pop(); raw = k && sn[k]; }
+    if (!raw) return;
+    try {
+      const d = JSON.parse(raw); if (!d.tx || !d.tx.length) return;
+      localStorage.setItem(KEY, raw); load(); applyTheme(); render(); syncReminder();
+      $$('.onb').forEach(x => x.remove());
+      toast(`🛡️ Data dipulihkan otomatis (${d.tx.length} transaksi)`, 4000);
+    } catch (e) { }
   }
   const catById = (type, id) => {
     if (type === 'init') { if (id === 'cash') return { id, icon: '💳', name: 'Uang harian' }; type = 'out'; }
@@ -491,15 +628,16 @@
   }
 
   /* ---------- UI util ---------- */
-  function toast(msg) {
+  function toast(msg, ms) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2400);
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms || 2400);
   }
   const openSheet = id => $(id).classList.add('show');
   const closeSheet = id => $(id).classList.remove('show');
   $$('.sheet-bg').forEach(bg => bg.addEventListener('click', e => { if (e.target === bg) bg.classList.remove('show'); }));
 
   function dialog(html, onMount) {
+    $('#toast').classList.remove('show');
     $('#dlgBody').innerHTML = '<div class="grab"></div>' + html;
     openSheet('#dlg');
     onMount && onMount($('#dlgBody'));
@@ -512,6 +650,8 @@
     });
   }
 
+  // Semua chip/angka ringkas punya penjelasan saat diketuk
+  document.addEventListener('click', e => { const el = e.target.closest('[data-info]'); if (el) { e.stopPropagation(); toast(el.dataset.info, 4200); } }, true);
   // Tooltip untuk grafik (tap / hover)
   const tip = $('#tip');
   function showTip(html, x, y) {
@@ -566,7 +706,7 @@
     const v = $('#view');
     if (view === 'home') v.innerHTML = renderHome();
     else if (view === 'history') v.innerHTML = renderHistory();
-    else if (view === 'budget') v.innerHTML = renderBudget();
+    else if (view === 'stats') v.innerHTML = renderStats();
     else v.innerHTML = renderMore();
     bindView();
   }
@@ -712,162 +852,420 @@
     }
     if (!target) return '';
     const isY = target !== t;
-    return `<div class="card nudge"><div class="nt">📝 ${isY ? `Kemarin (${fmtDay(target)}) belum ada catatan pengeluaran` : 'Hari ini belum ada catatan pengeluaran'}</div>
-      <div class="actions" style="margin-top:10px"><button class="btn ghost" data-nospend="${target}">Memang tidak ada</button><button class="btn primary" data-catat="${target}">Catat sekarang</button></div></div>`;
+    return `<div class="card nudge"><div class="nt">📝 ${isY ? `Kemarin (${fmtDay(target)}) belum ada catatan` : 'Hari ini belum ada catatan'}</div>
+      <button class="mini ghost" data-nospend="${target}">Nggak ada</button><button class="mini primary" data-catat="${target}">Catat</button></div>`;
   }
 
-  function renderHome() {
-    const range = periodRange();
-    const list = txIn(range);
-    const T = totals(list);
-    if (!S.tx.length) return `
-      ${seasonRibbon()}<div class="card hero st-${S.ui.hero || 'gradient'}">${particles()}${heroHello()}<div class="lab">Selamat datang di Dompetku</div>
-      <div class="big">Rp 0</div><div class="cmp">Ketuk tombol + di bawah untuk mencatat pemasukan atau pengeluaran pertamamu.</div></div>
-      <div class="card"><h2>Cara pakai singkat</h2><p class="hint" style="margin:6px 0 0;line-height:1.7">
-      1. Catat setiap pemasukan (gaji, freelance, dividen…) dan pengeluaran.<br>
-      2. Lihat ke mana uangmu pergi di Beranda.<br>
-      3. Pasang batas per kategori di menu Anggaran.<br>
-      4. Ekspor ke Excel dari menu Lainnya kapan pun.<br>
-      Semua data tersimpan di HP ini saja — tanpa internet, tanpa akun.</p></div>`;
-
-    const pp = prevPeriod();
-    let cmp = '';
-    if (pp) {
-      const PT = totals(txIn(periodRange(pp)));
-      const out = T.spend, pout = PT.spend;
-      if (pout > 0) {
-        const d = Math.round((out - pout) / pout * 100);
-        cmp = `Pengeluaran ${d === 0 ? 'sama dengan' : (d > 0 ? `naik ${d}% dari` : `turun ${-d}% dari`)} ${pp.mode === 'month' ? BULAN[pp.m] : pp.y}`;
-      }
-    }
-    const savRate = T.inc > 0 ? pct(T.savedNet + Math.max(0, T.net), T.inc) : null;
+  // Data ringkasan periode yang sedang dilihat — dipakai Beranda, Statistik, Recap, Roast
+  function calc() {
+    const range = periodRange(), list = txIn(range), T = totals(list);
+    const pp = prevPeriod(), PT = pp ? totals(txIn(periodRange(pp))) : null;
     const opening = P.mode === 'all' ? 0 : openingBalance(range[0]);
-    const prevName = prevLabel();
     const bal = potBalances(range[1]);
-    const balTot = [...bal.values()].reduce((a, b) => a + b, 0);
-    const potRows = pots().filter(c => bal.get(c.id) || list.some(t => (isSaving(t) && t.cat === c.id) || (wdAmt(t) && wdPot(t) === c.id)));
-
-    // Komposisi pengeluaran (termasuk tabungan agar terlihat alokasi penuh)
-    const cats = byCat(list, 'out', false);
-    const outTotal = T.spend + T.saved;
-    const top = cats.slice(0, 5), rest = cats.slice(5).reduce((s, x) => s + x.amt, 0);
-    const segs = top.map((x, i) => ({ name: x.c.name, amt: x.amt, col: SLOTS[i] }));
-    if (rest > 0) segs.push({ name: 'Lainnya', amt: rest, col: 'var(--other)' });
-
-    const maxAmt = cats.length ? cats[0].amt : 1;
-    const incCats = byCat(list, 'in');
-    const maxInc = incCats.length ? incCats[0].amt : 1;
-
-    // Wawasan
+    const cats = byCat(list, 'out', false), spendCats = byCat(list, 'out', true);
     const [a, b] = range;
     let days = 1;
-    if (P.mode !== 'all') {
-      const end = b < today() ? b : today();
-      days = end < a ? daysBetween(a, b) : daysBetween(a, end);
-    } else if (list.length) {
-      const ds = list.map(t => t.date).sort();
-      days = Math.max(1, Math.round((new Date(ds[ds.length - 1]) - new Date(ds[0])) / 864e5) + 1);
-    }
+    if (P.mode !== 'all') { const end = b < today() ? b : today(); days = end < a ? daysBetween(a, b) : daysBetween(a, end); }
+    else if (list.length) { const ds = list.map(t => t.date).sort(); days = Math.max(1, daysBetween(ds[0], ds[ds.length - 1])); }
     const outs = list.filter(t => t.type === 'out' && !isSaving(t));
-    const biggest = outs.slice().sort((x, y) => y.amount - x.amount)[0];
-
+    const sumCat = ids => list.filter(t => t.type === 'out' && ids.includes(t.cat)).reduce((x, t) => x + t.amount, 0);
+    // "Aman dipakai per hari" (safe-to-spend) untuk periode yang sedang berjalan
+    let safe = null;
+    if (P.mode !== 'all' && today() >= a && today() <= b) {
+      const left = daysBetween(today(), b);
+      const tgt = (S.targets.spend || 0) * targetMult();
+      const pool = tgt ? tgt - T.spend : opening + T.net;
+      safe = { per: Math.max(0, pool) / left, left, pool, byTarget: !!tgt };
+    }
+    return { range, list, T, PT, opening, bal, balTot: [...bal.values()].reduce((x, y) => x + y, 0), cats, spendCats, days, outs,
+      biggest: outs.slice().sort((x, y) => y.amount - x.amount)[0], incCats: byCat(list, 'in'),
+      savRate: T.inc > 0 ? pct(T.savedNet + Math.max(0, T.net), T.inc) : null, fam: sumCat(['ortu', 'saudara']), dev: sumCat(['kursus', 'didik']), safe };
+  }
+  function ring(p, cls) {
+    const r = 26, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, p));
+    return `<svg class="ring ${cls || ''}" viewBox="0 0 64 64"><circle cx="32" cy="32" r="${r}" class="rt"/><circle cx="32" cy="32" r="${r}" class="rv" stroke-dasharray="${(c * v).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 32 32)"/></svg>`;
+  }
+  function ringCard(kind, actual) {
+    const target = (S.targets[kind] || 0) * targetMult();
+    const name = kind === 'save' ? '🎯 Target nabung' : '🧾 Budget keluar';
+    if (!target) return `<button class="card rc empty" data-tg="${kind}"><div class="rcw">${ring(0)}<span>+</span></div><div><small>${name}</small><b>Set target</b></div></button>`;
+    const r = actual / target, p = Math.round(r * 100);
+    const cls = kind === 'save' ? (r >= 1 ? 'done' : '') : (r > 1 ? 'over' : r >= .8 ? 'warn' : '');
+    return `<button class="card rc ${cls}" data-tg="${kind}"><div class="rcw">${ring(r, cls)}<span class="num">${p}%</span></div>
+      <div><small>${name}</small><b class="num">${fmtShort(actual)}</b><em class="num">dari ${fmtShort(target)}</em></div></button>`;
+  }
+  function heroIcons() {
+    const sk = S.tx.length ? streak() : 0, v = vibe(), se = curSeason();
+    const hh = new Date(), jam = `${pad(hh.getHours())}.${pad(hh.getMinutes())}`;
+    return `<div class="h3-icons">
+      <button class="ib" aria-label="Suasana jam" data-info="${esc(`${v.chip} · sapaan sesuai jam sekarang (${jam}). ${tagline()}`)}">${v.chip.split(' ')[0]}</button>
+      ${(() => { const fi = flameInfo(); return fi.cur ? `<button class="ib fire ${fi.grey ? 'gr' : fi.cur.cls}" aria-label="Streak" id="streakBtn">${flameHTML(fi)}<i class="num">${fi.n > 999 ? '999+' : fi.n}</i></button>` : ''; })()}
+      ${S.ui.seasonal ? `<button class="ib" aria-label="Tema musim" data-info="${esc(`${se.e} Tema ${se.name} sedang aktif. ${se.tip}`)}">${se.e}</button>` : ''}
+    </div>`;
+  }
+  // Label saldo: periode berjalan = saldo real-time (istilah Gen Z bisa dipilih), periode lalu = saldo akhir, periode depan = proyeksi
+  const BAL_LABELS = ['💸 Cuan standby', '⚡ Saldo rn', '🔋 Amunisi', '👛 Isi dompet', '💳 Saldo saat ini'];
+  function saldoLabel(range) {
+    const t = today(), info = 'Uang harian yang kamu pegang sekarang: saldo awal + semua pemasukan − pengeluaran − setoran tabungan + dana tabungan yang dipakai. Sisa bulan lalu otomatis terbawa, dan kantong tabungan dihitung terpisah.';
+    if (P.mode === 'all' || (t >= range[0] && t <= range[1])) return { main: esc(S.ui.balLabel || BAL_LABELS[0]), sub: 'saldo saat ini', info };
+    if (range[1] < t) return { main: `Saldo akhir ${esc(periodName())}`, info: `Saldo per ${fmtDay(range[1])}. ${info}` };
+    return { main: `Proyeksi ${esc(periodName())}`, info: `Perkiraan saldo di akhir periode ini berdasarkan transaksi yang sudah dicatat. ${info}` };
+  }
+  function renderHome() {
+    if (!S.tx.length) return `
+      <section class="card hero hero3">${particles()}
+        <div class="h3-top"><div class="h3-hi">Hai, <b>${S.ui.name ? esc(S.ui.name) : 'Kamu'}</b> ✌️</div>${heroIcons()}</div>
+        <div class="h3-lab">Saldo</div><div class="h3-big num">Rp 0</div>
+        <div class="h3-empty">Tap <b>+</b> buat nyatat transaksi pertama ✍️</div></section>
+      <div class="card mini-how"><div>💸<b>Catat</b><small>Masuk & keluar</small></div><div>📊<b>Pantau</b><small>Ke mana duitnya</small></div><div>🎯<b>Target</b><small>Nabung & budget</small></div><div>📗<b>Ekspor</b><small>Ke Excel</small></div></div>`;
+    const D = calc(), { T, PT, opening, bal, cats } = D;
+    let spendDelta = '';
+    if (PT && PT.spend > 0) { const d = Math.round((T.spend - PT.spend) / PT.spend * 100); if (d) spendDelta = `<em class="${d > 0 ? 'up' : 'down'}" data-info="${esc(`Pengeluaran ${d > 0 ? 'naik' : 'turun'} ${Math.abs(d)}% dibanding ${prevLabel()} (${fmt(PT.spend)})`)}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}%</em>`; }
+    const outTotal = T.spend + T.saved, maxAmt = cats.length ? cats[0].amt : 1;
+    const segs = cats.slice(0, 5).map((x, i) => ({ amt: x.amt, col: SLOTS[i] })); const rest = cats.slice(5).reduce((x, y) => x + y.amt, 0); if (rest) segs.push({ amt: rest, col: 'var(--other)' });
+    const potMov = id => { const dep = D.list.filter(t => isSaving(t) && t.cat === id).reduce((x, t) => x + t.amount, 0), used = D.list.filter(t => wdAmt(t) && wdPot(t) === id).reduce((x, t) => x + wdAmt(t), 0);
+      return (dep ? `<em class="down" data-info="Disetor ${periodWord()} ini: ${fmt(dep)}">+${fmtShort(dep)}</em>` : '') + (used ? `<em class="up" data-info="Dipakai ${periodWord()} ini: ${fmt(used)}">−${fmtShort(used)}</em>` : ''); };
+    const saldo = opening + T.net, bigN = fmt(saldo).length;
+    const sf = D.safe;
     return `
-    <div class="card hero st-${S.ui.hero || 'gradient'}">${particles()}
-      <div class="herogrid ${P.mode === 'all' ? 'single' : ''}">
-        <div>
-          ${heroHello()}
-          <div class="lab">Saldo ${P.mode === 'all' ? 'saat ini' : periodWord() + ' ini'} · ${esc(periodName())}</div>
-          <div class="big num" style="${(() => { const n = fmt(opening + T.net).length; return n > 14 ? 'font-size:clamp(17px,5vw,26px)' : n > 12 ? 'font-size:clamp(19px,5.6vw,28px)' : ''; })()}">${fmt(opening + T.net)}</div>
-        </div>
-        ${P.mode === 'all' ? '' : `<div class="targets" id="targets"><div class="tgtitle">Target ${periodWord()} ini</div>${targetBlock('save', Math.max(0, T.savedNet))}${targetBlock('spend', T.spend)}</div>`}
+    <section class="card hero hero3 st-${S.ui.hero || 'gradient'}">${particles()}
+      <div class="h3-top"><div class="h3-hi">Hai, <b>${S.ui.name ? esc(S.ui.name) : 'Kamu'}</b> ✌️</div>${heroIcons()}</div>
+      ${(() => { const L = saldoLabel(D.range); return `<button class="h3-lab" data-info="${esc(L.info)}">${L.main}${L.sub ? `<span>${L.sub}</span>` : ''}</button>`; })()}
+      <div class="h3-big num" style="${bigN > 15 ? 'font-size:clamp(26px,8vw,34px)' : ''}">${fmt(saldo)}</div>
+      ${P.mode === 'all' ? '' : `<div class="h3-meta">
+        <button class="num" data-info="${esc(`Arus ${periodWord()} ini: pemasukan − pengeluaran − setoran tabungan + dana tabungan yang dipakai = ${fmt(T.net)}`)}">${T.net >= 0 ? '↗ +' : '↘ −'}${fmtShort(Math.abs(T.net))} ${periodWord()} ini</button>
+        ${opening ? `<button class="num" data-info="${esc(`Sisa saldo dari ${prevLabel()} yang terbawa ke ${periodWord()} ini: ${fmt(opening)}`)}">↪ Sisa ${P.mode === 'month' ? BLN[new Date(P.y, P.m - 1, 1).getMonth()] : 'lalu'} ${fmtShort(opening)}</button>` : ''}
+      </div>`}
+      <div class="h3-row">
+        <div><small>Masuk</small><b class="num">${fmtShort(T.inc)}</b></div>
+        <div><small>Keluar</small><b class="num">${fmtShort(T.spend)}${spendDelta}</b></div>
+        <div data-info="${esc(`Nabung bersih = setoran ke kantong tabungan (${fmt(T.saved)}) − yang dipakai (${fmt(T.wd)})`)}"><small>Nabung</small><b class="num">${fmtShort(T.savedNet)}</b></div>
       </div>
-      <div class="cmp num">${P.mode === 'all' ? 'Akumulasi seluruh sisa uang' : `Sisa ${esc(prevName)} ${fmt(opening)} ${T.net < 0 ? '−' : '+'} arus ${periodWord()} ini ${fmt(Math.abs(T.net)).replace('−', '')}${T.init ? ` (termasuk saldo awal ${fmtShort(T.init)})` : ''}`}</div>
-      ${cmp ? `<div class="cmp" style="margin-top:2px">${esc(cmp)}</div>` : ''}
-      <div class="tiles">
-        <div class="tile"><div class="t">Pemasukan</div><div class="v num">${fmtShort(T.inc)}</div></div>
-        <div class="tile"><div class="t">Pengeluaran</div><div class="v num">${fmtShort(T.spend)}</div></div>
-        <div class="tile"><div class="t">Ditabung bersih</div><div class="v num">${fmtShort(T.savedNet)}</div>${T.wd ? `<div class="t" style="margin-top:2px">${fmtShort(T.saved)} masuk · ${fmtShort(T.wd)} dipakai</div>` : ''}</div>
-      </div>
-    </div>
+      ${sf ? (sf.pool > 0 ? `<button class="h3-safe" data-info="${esc(sf.byTarget ? `Sisa budget ${fmt(sf.pool)} dibagi ${sf.left} hari tersisa. Belanja di bawah angka ini per hari supaya budget aman.` : `Saldo ${fmt(sf.pool)} dibagi ${sf.left} hari tersisa. Set target budget supaya hitungannya lebih pas.`)}">
+        <span>💸 Aman dipakai</span><b class="num">${fmtShort(sf.per)}<small>/hari</small></b><em>${sf.left} hari lagi</em></button>`
+        : `<button class="h3-safe bad" data-info="${esc(sf.byTarget ? `Budget ${periodWord()} ini sudah habis (lewat ${fmt(-sf.pool)}). Tahan pengeluaran yang nggak wajib sampai ${periodWord()} berganti.` : `Saldo ${periodWord()} ini sudah minus ${fmt(-sf.pool)}. Tahan pengeluaran yang nggak wajib.`)}">
+        <span>🛑 ${sf.byTarget ? 'Budget habis' : 'Saldo minus'}</span><b class="num">${fmtShort(-sf.pool)}<small> lewat</small></b><em>${sf.left} hari lagi · rem dulu ya</em></button>`) : ''}
+    </section>
 
-    ${reminderBanner()}${paceAlert()}${seasonRibbon()}
-    <div class="bigpots">${['darurat', 'investasi'].map(id => S.cats.out.find(c => c.id === id && c.saving)).filter(Boolean).map(c => {
-        const dep = list.filter(t => isSaving(t) && t.cat === c.id).reduce((a, t) => a + t.amount, 0);
-        const used = list.filter(t => wdAmt(t) && wdPot(t) === c.id).reduce((a, t) => a + wdAmt(t), 0);
-        return `<div class="card bp" data-pot="${c.id}"><div class="lab">${c.icon} ${esc(c.name)}</div><div class="v num">${fmt(bal.get(c.id) || 0)}</div>
-          <div class="d num">${dep || used ? `${dep ? '+' + fmtShort(dep) : ''}${dep && used ? ' · ' : ''}${used ? '−' + fmtShort(used) : ''} ${periodWord()} ini` : 'Belum ada mutasi'}</div></div>`;
-      }).join('')}</div>
+    ${reminderBanner()}${paceAlert()}
 
-    ${natureCard(list, T)}
+    ${P.mode === 'all' ? '' : `<div class="grid2">${ringCard('save', Math.max(0, T.savedNet))}${ringCard('spend', T.spend)}</div>`}
 
-    <div class="card">
-      <div class="card-head"><h2>${SI()} Semua pos tabungan</h2><button class="link" id="wdBtn">Pakai tabungan</button></div>
-      <p class="hint">Total s/d ${P.mode === 'all' ? 'hari ini' : 'akhir ' + esc(periodName())} · ${T.saved || T.wd ? `periode ini +${fmtShort(T.saved)} / −${fmtShort(T.wd)}` : 'belum ada mutasi periode ini'}</p>
-      <div class="big num" style="font-size:24px;font-weight:800;margin:-4px 0 8px">${fmt(balTot)}</div>
-      ${potRows.length ? `<ul class="rank">${potRows.map(c => {
-        const dep = list.filter(t => isSaving(t) && t.cat === c.id).reduce((a, t) => a + t.amount, 0);
-        const used = list.filter(t => wdAmt(t) && wdPot(t) === c.id).reduce((a, t) => a + wdAmt(t), 0);
-        return `<li class="click" data-pot="${c.id}"><div class="ic">${c.icon}</div><div class="nm">${esc(c.name)}</div><div class="am num">${fmt(bal.get(c.id) || 0)}</div>
-          <div class="pc" style="text-align:left;grid-column:2/4">${dep || used ? `Periode ini: +${fmt(dep)}${used ? ` · −${fmt(used)} dipakai` : ''}` : 'Tidak ada mutasi periode ini'}</div></li>`;
-      }).join('')}</ul>` : `<p class="hint" style="margin:0">Catat pengeluaran berkategori Tabungan / Investasi / Dana Darurat untuk mengisi saldo. Saat butuh, ketuk "Pakai tabungan" — pemasukan tidak bertambah.</p>`}
+    <div class="grid2">${['darurat', 'investasi'].map(id => S.cats.out.find(c => c.id === id && c.saving)).filter(Boolean).map(c =>
+      `<div class="card bp" data-pot="${c.id}"><div class="lab">${c.icon} ${esc(c.name)}</div><div class="v num">${fmtShort(bal.get(c.id) || 0)}</div><div class="d num">${potMov(c.id) || '<span>Belum ada mutasi</span>'}</div></div>`).join('')}</div>
+    <div class="potstrip">${pots().filter(c => !['darurat', 'investasi'].includes(c.id)).map(c => `<button class="pchip" data-pot="${c.id}"><span>${c.icon}</span><small>${esc(c.name)}</small><b class="num">${fmtShort(bal.get(c.id) || 0)}</b></button>`).join('')}
+      <button class="pchip total" data-info="${esc(`Total semua kantong tabungan: ${fmt(D.balTot)}`)}"><span>${SI()}</span><small>Total tabungan</small><b class="num">${fmtShort(D.balTot)}</b></button>
+      <button class="pchip act" id="wdBtn"><span>↩️</span><small>Pakai</small><b>Tabungan</b></button></div>
+
+    <div class="grid2 fun">
+      <button class="card funb" id="recapBtn"><span>✨</span><b>Recap</b><small>${esc(periodName())}</small></button>
+      <button class="card funb" id="roastBtn"><span>🌶️</span><b>Roast / Hype</b><small>Komentar jujur soal duitmu</small></button>
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>Ke mana uangku pergi?</h2><button class="link" data-go="history" data-type="out">Lihat semua</button></div>
-      <p class="hint">Total keluar ${fmt(outTotal)} · ${cats.length} kategori</p>
-      ${cats.length ? `
-        <div class="stack" role="img" aria-label="Komposisi pengeluaran">${segs.map(s => `<span style="flex:${s.amt};background:${s.col}" title="${esc(s.name)}"></span>`).join('')}</div>
-        <div class="legend">${segs.map(s => `<span><i style="background:${s.col}"></i>${esc(s.name)} ${pct(s.amt, outTotal)}%</span>`).join('')}</div>
-        <ul class="rank">${cats.map((x, i) => `
-          <li class="click${i >= 6 && !showAllCats ? ' hidden' : ''}" data-cat="${esc(x.cat)}" data-type="out">
-            <div class="ic">${x.c.icon}</div>
-            <div class="nm">${esc(x.c.name)}${x.c.saving ? ' <small style="color:var(--muted);font-weight:500">· tabungan</small>' : ''}</div>
-            <div class="am num">${fmt(x.amt)}</div>
-            <div class="bar"><b style="width:${Math.max(2, x.amt / maxAmt * 100)}%"></b></div>
-            <div class="pc">${pct(x.amt, outTotal)}%</div>
-          </li>`).join('')}</ul>${cats.length > 6 ? `<button class="link" id="moreCats" style="width:100%;margin-top:6px">${showAllCats ? 'Tampilkan lebih sedikit' : `Tampilkan ${cats.length - 6} kategori lainnya`}</button>` : ''}` : `<div class="empty">Belum ada pengeluaran di periode ini.</div>`}
+      <div class="card-head"><h2>Ke mana duitnya? 💸</h2><b class="num tot">${fmtShort(outTotal)}</b></div>
+      ${cats.length ? `<div class="cvseg" role="tablist">${[['list', '☰', 'Daftar'], ['bar', '📊', 'Batang'], ['pie', '🥧', 'Pie']].map(([k, ic, t]) => `<button data-cv="${k}" class="${(S.ui.chartType || 'list') === k ? 'on' : ''}" aria-label="${t}"><span>${ic}</span>${t}</button>`).join('')}</div>
+        ${spendChart(cats, outTotal, maxAmt, segs)}
+        ${cats.length > 5 ? `<button class="link more" data-go="stats">Lihat semua ${cats.length} kategori →</button>` : ''}` : `<div class="empty">Belum ada pengeluaran 🌱</div>`}
     </div>
 
     <div class="card">
-      <h2>Wawasan</h2><p class="hint">${esc(periodName())}</p>
-      <div class="insights">
-        <div class="ins"><div class="t">Rata-rata keluar / hari</div><div class="v num">${fmt(T.spend / days)}</div></div>
-        <div class="ins"><div class="t">Rasio menabung</div><div class="v num">${savRate == null ? '—' : savRate + '%'}</div></div>
-        <div class="ins"><div class="t">Kategori terbesar</div><div class="v">${cats.length ? esc(cats.find(c => !c.c.saving)?.c.name || '—') : '—'}</div></div>
-        <div class="ins"><div class="t">Transaksi terbesar</div><div class="v num">${biggest ? fmtShort(biggest.amount) : '—'}</div></div>
-        ${(() => { const fam = list.filter(t => t.type === 'out' && (t.cat === 'ortu' || t.cat === 'saudara')).reduce((a, t) => a + t.amount, 0);
-          const dev = list.filter(t => t.type === 'out' && (t.cat === 'kursus' || t.cat === 'didik')).reduce((a, t) => a + t.amount, 0);
-          return `<div class="ins click" data-gocat="ortu"><div class="t">🤲 Kiriman keluarga</div><div class="v num">${fmtShort(fam)}</div><div class="t">${T.inc ? pct(fam, T.inc) + '% dari pemasukan' : ''}</div></div>
-          <div class="ins click" data-gocat="kursus"><div class="t">🎓 Pendidikan & kursus</div><div class="v num">${fmtShort(dev)}</div><div class="t">${T.inc ? pct(dev, T.inc) + '% dari pemasukan' : ''}</div></div>`; })()}
-      </div>
-    </div>
+      <div class="card-head"><h2>Terbaru 🧾</h2><button class="link" data-go="history">Semua →</button></div>
+      <ul class="txlist">${D.list.slice().sort(sortTx).slice(0, 3).map(txRow).join('') || '<div class="empty">Belum ada transaksi</div>'}</ul>
+    </div>`;
+  }
 
+  // Tiga tampilan diagram pengeluaran: daftar (bar horizontal), batang berdiri, pie
+  function spendChart(cats, total, maxAmt, segs) {
+    const type = S.ui.chartType || 'list';
+    const top = cats.slice(0, 5), restAmt = cats.slice(5).reduce((a, x) => a + x.amt, 0);
+    const items = top.map((x, i) => ({ cat: x.cat, icon: x.c.icon, name: x.c.name, amt: x.amt, col: SLOTS[i] }));
+    if (restAmt) items.push({ cat: null, icon: '➕', name: `Lainnya (${cats.length - 5})`, amt: restAmt, col: 'var(--other)' });
+    const tip = it => `${it.icon} ${it.name}: ${fmt(it.amt)} (${pct(it.amt, total)}%)`;
+    if (type === 'bar') {
+      const mx = Math.max(...items.map(i => i.amt));
+      return `<div class="vbars">${items.map(it => `<button class="vb" ${it.cat ? `data-vcat="${esc(it.cat)}"` : 'data-go="stats"'} data-info="${esc(tip(it))}">
+        <em class="num">${fmtShort(it.amt)}</em><div class="vbt"><b style="height:${Math.max(3, it.amt / mx * 100)}%;background:${it.col}"></b></div>
+        <span>${it.icon}</span><small>${pct(it.amt, total)}%</small></button>`).join('')}</div>
+        <div class="legend vleg">${items.map(it => `<span><i style="background:${it.col}"></i>${esc(it.name)}</span>`).join('')}</div>`;
+    }
+    if (type === 'pie') {
+      const R0 = 70, r0 = 44, cx = 80, cy = 80; let a0 = -Math.PI / 2; const gap = items.length > 1 ? .025 : 0;
+      const arcs = items.map(it => {
+        const ang = it.amt / total * Math.PI * 2, a1 = a0 + ang, s0 = a0 + gap / 2, s1 = a1 - gap / 2; a0 = a1;
+        if (ang >= Math.PI * 2 - .001) return `<circle cx="${cx}" cy="${cy}" r="${(R0 + r0) / 2}" fill="none" stroke="${it.col}" stroke-width="${R0 - r0}"/>`;
+        const p = (r, a) => `${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`, lg = s1 - s0 > Math.PI ? 1 : 0;
+        return `<path class="pz" d="M${p(R0, s0)} A${R0},${R0} 0 ${lg} 1 ${p(R0, s1)} L${p(r0, s1)} A${r0},${r0} 0 ${lg} 0 ${p(r0, s0)}Z" fill="${it.col}" data-info="${esc(tip(it))}"/>`;
+      }).join('');
+      return `<div class="pie"><svg viewBox="0 0 160 160" class="piesvg">${arcs}<text x="80" y="76" text-anchor="middle" class="pt1">Total</text><text x="80" y="94" text-anchor="middle" class="pt2">${fmtShort(total)}</text></svg>
+        <ul class="pleg2">${items.map(it => `<li ${it.cat ? `data-vcat="${esc(it.cat)}"` : 'data-go="stats"'}><i style="background:${it.col}"></i><span>${it.icon} ${esc(it.name)}</span><b class="num">${pct(it.amt, total)}%</b></li>`).join('')}</ul></div>`;
+    }
+    return `<div class="stack">${segs.map(x => `<span style="flex:${x.amt};background:${x.col}"></span>`).join('')}</div>
+      <ul class="rank slim">${top.map((x, i) => `
+        <li class="click" data-cat="${esc(x.cat)}" data-type="out"><div class="ic">${x.c.icon}</div><div class="nm">${esc(x.c.name)}</div>
+          <div class="am num">${fmtShort(x.amt)} <small>${pct(x.amt, total)}%</small></div>
+          <div class="bar"><b style="width:${Math.max(2, x.amt / maxAmt * 100)}%;background:${SLOTS[i]}"></b></div></li>`).join('')}</ul>`;
+  }
+
+  let statsTab = 'sum';
+  function renderStats() {
+    const seg = `<div class="seg stseg"><button type="button" data-st="sum" class="${statsTab === 'sum' ? 'on' : ''}">📊 Ringkasan</button><button type="button" data-st="bud" class="${statsTab === 'bud' ? 'on' : ''}">🎛️ Budget</button></div>`;
+    if (statsTab === 'bud') return seg + renderBudget();
+    const D = calc(), { T, cats, incCats } = D;
+    const outTotal = T.spend + T.saved, maxAmt = cats.length ? cats[0].amt : 1, maxInc = incCats.length ? incCats[0].amt : 1;
+    const isDaily = P.mode === 'month' || P.mode === 'week' || (P.mode === 'custom' && daysBetween(P.from, P.to) <= 62);
+    return seg + `
+    ${natureCard(D.list, T) || '<div class="card"><div class="empty">Belum ada pengeluaran 🌱</div></div>'}
     <div class="card">
-      <h2>${P.mode === 'month' || P.mode === 'week' || (P.mode === 'custom' && daysBetween(P.from, P.to) <= 62) ? 'Pengeluaran harian' : 'Pengeluaran per bulan'}</h2>
-      <p class="hint">Tidak termasuk tabungan · ketuk batang untuk detail</p>
+      <div class="card-head"><h2>${isDaily ? 'Harian' : 'Bulanan'} 📈</h2><span class="hint0">Rata-rata ${fmtShort(T.spend / D.days)}/hari</span></div>
       <div id="dailyChart"></div>
     </div>
-
     <div class="card">
-      <div class="card-head"><h2>Sumber pemasukan</h2><button class="link" data-go="history" data-type="in">Lihat semua</button></div>
-      <p class="hint">Total masuk ${fmt(T.inc)}</p>
-      ${incCats.length ? `<ul class="rank">${incCats.map(x => `
-        <li class="click" data-cat="${esc(x.cat)}" data-type="in">
-          <div class="ic">${x.c.icon}</div><div class="nm">${esc(x.c.name)}</div><div class="am num">${fmt(x.amt)}</div>
-          <div class="bar"><b style="width:${Math.max(2, x.amt / maxInc * 100)}%"></b></div><div class="pc">${pct(x.amt, T.inc)}%</div>
-        </li>`).join('')}</ul>` : `<div class="empty">Belum ada pemasukan di periode ini.</div>`}
+      <div class="card-head"><h2>Semua kategori 🗂️</h2><b class="num tot">${fmtShort(outTotal)}</b></div>
+      ${cats.length ? `<ul class="rank slim">${cats.map((x, i) => `
+        <li class="click" data-cat="${esc(x.cat)}" data-type="out"><div class="ic">${x.c.icon}</div><div class="nm">${esc(x.c.name)}</div>
+          <div class="am num">${fmtShort(x.amt)} <small>${pct(x.amt, outTotal)}%</small></div>
+          <div class="bar"><b style="width:${Math.max(2, x.amt / maxAmt * 100)}%;background:${i < 5 ? SLOTS[i] : 'var(--other)'}"></b></div></li>`).join('')}</ul>` : '<div class="empty">Belum ada pengeluaran</div>'}
     </div>
-
     <div class="card">
-      <h2>Tren 6 bulan</h2><p class="hint">Pemasukan vs pengeluaran (tanpa tabungan) · ketuk untuk detail</p>
-      <div class="legend"><span><i style="background:var(--s1)"></i>Pemasukan</span><span><i style="background:var(--s2)"></i>Pengeluaran</span></div>
+      <h2>Insight ⚡</h2>
+      <div class="insights">
+        <div class="ins"><div class="t">Rasio nabung</div><div class="v num">${D.savRate == null ? '—' : D.savRate + '%'}</div></div>
+        <div class="ins"><div class="t">Paling boros</div><div class="v">${esc((cats.find(c => !c.c.saving) || { c: { name: '—' } }).c.name)}</div></div>
+        <div class="ins"><div class="t">Transaksi terbesar</div><div class="v num">${D.biggest ? fmtShort(D.biggest.amount) : '—'}</div></div>
+        <div class="ins"><div class="t">Jumlah transaksi</div><div class="v num">${D.list.filter(t => t.type !== 'init').length}</div></div>
+        <div class="ins click" data-gocat="ortu"><div class="t">🤲 Kiriman keluarga</div><div class="v num">${fmtShort(D.fam)}${T.inc ? ` <small>${pct(D.fam, T.inc)}% pemasukan</small>` : ''}</div></div>
+        <div class="ins click" data-gocat="kursus"><div class="t">🎓 Pendidikan & kursus</div><div class="v num">${fmtShort(D.dev)}${T.inc ? ` <small>${pct(D.dev, T.inc)}% pemasukan</small>` : ''}</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Duit masuk 💰</h2><b class="num tot">${fmtShort(T.inc)}</b></div>
+      ${incCats.length ? `<ul class="rank slim">${incCats.map(x => `
+        <li class="click" data-cat="${esc(x.cat)}" data-type="in"><div class="ic">${x.c.icon}</div><div class="nm">${esc(x.c.name)}</div><div class="am num">${fmtShort(x.amt)} <small>${pct(x.amt, T.inc)}%</small></div>
+          <div class="bar"><b style="width:${Math.max(2, x.amt / maxInc * 100)}%"></b></div></li>`).join('')}</ul>` : `<div class="empty">Belum ada pemasukan</div>`}
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>6 bulan terakhir 🗓️</h2><div class="legend" style="margin:0"><span><i style="background:var(--s1)"></i>Masuk</span><span><i style="background:var(--s2)"></i>Keluar</span></div></div>
       <div id="trendChart"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-head"><h2>Transaksi terakhir</h2><button class="link" data-go="history">Riwayat</button></div>
-      <ul class="txlist" style="margin-top:8px">${list.slice().sort(sortTx).slice(0, 5).map(txRow).join('') || '<div class="empty">Kosong</div>'}</ul>
     </div>`;
+  }
+
+  /* ---------- Roast / Hype (terinspirasi Cleo) — pustaka di roast.js ---------- */
+  const BEH_LABEL = { saveHigh: '💰 Rajin nabung', saveLow: '🫠 Nabung tipis', saveZero: '🪹 Belum nabung', invest: '📈 Investor', investNone: '📉 Belum investasi', darStrong: '🛟 Dana darurat kuat', darWeak: '🛟 Dana darurat tipis',
+    sandwich: '🥪 Sandwich generation', budgetOver: '🛑 Budget jebol', budgetSafe: '✅ Budget aman', spendUp: '📈 Pengeluaran naik', spendDown: '📉 Pengeluaran turun', hangHigh: '🎉 Anak nongkrong', wantHigh: '🛍️ Healing terus',
+    primerHigh: '🏠 Prioritas kebutuhan', streakLong: '🔥 Streak panjang', streakBroken: '🥲 Streak bolong', manyTx: '⚡ Transaksi ngebut', fewTx: '🤍 Minimalis', bigTx: '💥 Belanja besar', smallLeaks: '🪙 Bocor halus',
+    weekend: '🎈 Weekend warrior', payday: '💨 Gaji numpang lewat', negative: '😵 Saldo minus', noIncome: '❓ Pemasukan kosong', freelance: '💻 Side hustler', dividen: '😴 Passive income', bonus: '🎁 Dapat bonus',
+    multiIncome: '🧩 Multi-cuan', wdSavings: '↩️ Colek tabungan', newUser: '🌱 Pengguna baru', lateMonthBroke: '🍜 Tanggal tua', richMonth: '💸 Surplus', danaLibur: '🧳 Nabung liburan', tabunganBig: '🏦 Tabungan gendut' };
+  function roastCases(mode) {
+    const RO = window.ROAST; if (!RO) return [];
+    const D = calc(), { T, PT, list } = D, per = P.mode === 'all' ? 'selama ini' : `${periodWord()} ini`;
+    const sr = T.inc ? pct(Math.max(0, T.savedNet), T.inc) : 0, cases = [];
+    const add = (key, src, w, v, label) => cases.push({ key, src, w, v: Object.assign({ per, prev: prevLabel(), name: S.ui.name || 'kamu' }, v), label });
+    const want = m => b => b.mode === 'both' || b.mode === m;
+    const beh = (k, ok, w, v) => { const b = RO.beh[k]; if (ok && b && want(mode === 'roast' ? 'r' : 'h')(b)) add(k, { o: b.o, p: b.p }, w, v, BEH_LABEL[k]); };
+    // per kategori pengeluaran
+    for (const x of D.spendCats) {
+      const c = RO.cat[x.cat]; if (!c || !T.spend) continue;
+      const share = x.amt / T.spend, n = list.filter(t => t.type === 'out' && t.cat === x.cat).length;
+      const v = { cat: x.c.name, amt: fmt(x.amt), pct: pct(x.amt, T.spend), n, avg: fmtShort(x.amt / Math.max(1, n)) };
+      const fam = x.cat === 'ortu' || x.cat === 'saudara';
+      if (mode === 'roast' && (share >= .08 || n >= 5 || fam)) add('cat:' + x.cat, { o: c.ro, p: c.rp }, 1 + share * 6 + (fam ? 2 : 0), v, `${x.c.icon} ${x.c.name}`);
+      if (mode === 'hype' && (share < .15 || fam || ['sehat', 'didik', 'kursus', 'sosial', 'cicilan', 'transport'].includes(x.cat))) add('cat:' + x.cat, { o: c.ho, p: c.hp }, fam ? 3 : 1, v, `${x.c.icon} ${x.c.name}`);
+    }
+    // perilaku
+    const days = D.days, nTx = list.filter(t => t.type === 'out' || t.type === 'in').length;
+    const bal = D.bal, monthSpend = Math.max(1, T.spend / Math.max(1, targetMult() || 1));
+    const potDep = id => list.filter(t => isSaving(t) && t.cat === id), dep = id => potDep(id).reduce((a, t) => a + t.amount, 0);
+    beh('saveHigh', T.inc > 0 && sr >= 20, 4, { pct: sr, amt: fmt(T.savedNet) });
+    beh('saveLow', T.inc > 0 && sr > 0 && sr < 10, 4, { pct: sr, amt: fmt(T.inc) });
+    beh('saveZero', T.inc > 0 && T.saved === 0, 4, {});
+    beh('invest', dep('investasi') > 0 || (bal.get('investasi') || 0) > 0, 3, { amt: fmt(dep('investasi') || bal.get('investasi') || 0), n: potDep('investasi').length || 1 });
+    beh('investNone', !(bal.get('investasi') > 0), 2, {});
+    const dar = bal.get('darurat') || 0;
+    beh('darStrong', T.spend > 0 && dar >= 3 * monthSpend, 3, { amt: fmt(dar), n: Math.floor(dar / monthSpend) });
+    beh('darWeak', T.spend > 0 && dar < monthSpend, 3, { amt: fmt(dar) });
+    const fam = D.fam; beh('sandwich', fam > 0 && (!T.inc || fam / T.inc >= .08), 6, { pct: T.inc ? pct(fam, T.inc) : 0, amt: fmt(fam) });
+    const tgt = (S.targets.spend || 0) * targetMult();
+    if (tgt) {
+      beh('budgetOver', T.spend > tgt, 5, { pct: Math.round(T.spend / tgt * 100), amt: fmt(T.spend - tgt), days: D.safe ? D.safe.left : 0 });
+      beh('budgetSafe', T.spend <= tgt * .8, 4, { pct: Math.round(T.spend / tgt * 100), amt: fmt(tgt - T.spend) });
+    }
+    if (PT && PT.spend > 0) { const d = (T.spend - PT.spend) / PT.spend;
+      beh('spendUp', d >= .1, 4, { pct: Math.round(d * 100), amt: fmt(T.spend - PT.spend) });
+      beh('spendDown', d <= -.1, 4, { pct: Math.round(-d * 100), amt: fmt(PT.spend - T.spend) }); }
+    const hangN = list.filter(t => t.type === 'out' && !isSaving(t) && natureOf(t) === 'hang').length;
+    beh('hangHigh', T.spend && T.hang / T.spend >= .15, 4, { amt: fmt(T.hang), pct: pct(T.hang, T.spend), n: hangN });
+    beh('wantHigh', T.spend && T.want / T.spend >= .2, 4, { amt: fmt(T.want), pct: pct(T.want, T.spend) });
+    beh('primerHigh', T.spend && T.primer / T.spend >= .75, 2, { amt: fmt(T.primer), pct: pct(T.primer, T.spend) });
+    const sk = S.tx.length ? streak() : 0;
+    beh('streakLong', sk >= 7, 3, { n: sk });
+    beh('streakBroken', S.tx.length && firstDate() < addD(today(), -1) && !recorded(addD(today(), -1)), 3, {});
+    beh('manyTx', nTx / days >= 2.5, 2, { n: nTx, avg: (nTx / days).toFixed(1).replace('.', ',') });
+    beh('fewTx', nTx > 0 && nTx / days < .5, 2, { n: nTx });
+    const big = D.biggest; beh('bigTx', big && T.spend && D.outs.length >= 3 && big.amount >= 300000 && big.amount / T.spend >= .2, 3, { amt: fmt(big ? big.amount : 0), cat: big ? catById('out', big.cat).name : '' });
+    const small = D.outs.filter(t => t.amount < 20000); beh('smallLeaks', small.length >= 12, 3, { n: small.length, amt: fmt(small.reduce((a, t) => a + t.amount, 0)) });
+    const wk = D.outs.filter(t => [0, 6].includes(new Date(t.date + 'T00:00').getDay())).reduce((a, t) => a + t.amount, 0);
+    beh('weekend', T.spend && wk / T.spend >= .45, 3, { pct: pct(wk, T.spend), amt: fmt(wk) });
+    const gaji = list.filter(t => t.type === 'in' && t.cat === 'gaji').sort((a, b) => b.amount - a.amount)[0];
+    if (gaji) { const pd = D.outs.filter(t => t.date >= gaji.date && t.date <= addD(gaji.date, 3)).reduce((a, t) => a + t.amount, 0); beh('payday', T.spend && pd / T.spend >= .3, 4, { pct: pct(pd, T.spend), amt: fmt(pd) }); }
+    beh('negative', T.net < 0, 4, { amt: fmt(-T.net) });
+    beh('noIncome', !T.inc && T.spend > 0, 3, {});
+    const inc = id => list.filter(t => t.type === 'in' && t.cat === id).reduce((a, t) => a + t.amount, 0);
+    beh('freelance', inc('freelance') > 0, 3, { amt: fmt(inc('freelance')), pct: pct(inc('freelance'), T.inc) });
+    beh('dividen', inc('dividen') + inc('bunga') > 0, 3, { amt: fmt(inc('dividen') + inc('bunga')) });
+    beh('bonus', inc('bonus') > 0, 3, { amt: fmt(inc('bonus')) });
+    beh('multiIncome', D.incCats.length >= 3, 2, { n: D.incCats.length });
+    beh('wdSavings', T.wd > 0, 3, { amt: fmt(T.wd), n: list.filter(t => wdAmt(t)).length });
+    const age = S.tx.length ? daysBetween(firstDate(), today()) : 0; beh('newUser', age < 14, 2, { days: age, n: S.tx.length });
+    const saldo = D.opening + T.net, [ra, rb] = D.range;
+    if (P.mode === 'month' && today() >= ra && today() <= rb && +today().slice(8) >= 20) beh('lateMonthBroke', saldo < Math.max(500000, T.inc * .15), 3, { amt: fmt(Math.max(0, saldo)), days: daysBetween(today(), rb) });
+    beh('richMonth', T.inc && T.net >= T.inc * .3, 1.5, { amt: fmt(T.net) });
+    beh('danaLibur', dep('danalibur') > 0, 2, { amt: fmt(dep('danalibur') || bal.get('danalibur') || 0) });
+    beh('tabunganBig', D.balTot >= Math.max(10000000, 6 * monthSpend), 2, { amt: fmt(D.balTot) });
+    return cases;
+  }
+  const fillT = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => v[k] != null ? v[k] : m);
+  let roastSeen = new Set(), lastCase = '';
+  function pickRoast(mode) {
+    const cases = roastCases(mode);
+    const RO = window.ROAST;
+    if (!cases.length) { const g = RO ? RO.generic[mode === 'roast' ? 'r' : 'h'] : ['Belum ada data.']; return { text: g[Math.floor(Math.random() * g.length)], label: '✨ Umum', total: g.length }; }
+    let total = 0; cases.forEach(c => total += c.src.o.length * c.src.p.length);
+    for (let tries = 0; tries < 40; tries++) {
+      const wt = x => x.key === lastCase && cases.length > 1 ? x.w * .15 : x.w;
+      let r = Math.random() * cases.reduce((a, c) => a + wt(c), 0), c = cases[0];
+      for (const x of cases) { r -= wt(x); if (r <= 0) { c = x; break; } }
+      lastCase = c.key;
+      const oi = Math.floor(Math.random() * c.src.o.length), pi = Math.floor(Math.random() * c.src.p.length), id = `${mode}|${c.key}|${oi}|${pi}`;
+      if (roastSeen.has(id) && tries < 39) continue;
+      roastSeen.add(id); if (roastSeen.size > 400) roastSeen = new Set([...roastSeen].slice(-200));
+      return { text: fillT(c.src.o[oi], c.v) + ' ' + fillT(c.src.p[pi], c.v), label: c.label, total, cases: cases.length };
+    }
+  }
+  function roastDialog(mode = 'roast') {
+    const r = pickRoast(mode);
+    dialog(`<div class="roast ${mode}"><div class="re">${mode === 'roast' ? '🌶️' : '💖'}</div>
+      <div class="seg" id="rmode"><button type="button" data-m="roast" class="${mode === 'roast' ? 'on' : ''}">🌶️ Roast</button><button type="button" data-m="hype" class="${mode === 'hype' ? 'on' : ''}">💖 Hype</button></div>
+      <span class="rlabel">${esc(r.label)}</span>
+      <p class="bubble">${esc(r.text)}</p>
+      <small>${r.cases ? `${r.cases} kasus cocok denganmu · ${r.total.toLocaleString('id-ID')} kalimat` : ''} · data ${esc(periodName())}</small>
+      ${shareIcons('data-rsh', 'data-rsv')}
+      <div class="actions"><button class="btn ghost" data-x>Tutup</button><button class="btn primary" data-next>Lagi 🔁</button></div></div>`, b => {
+      const fn = `Dompetku-${mode === 'roast' ? 'Roast' : 'Hype'}.png`;
+      $('[data-rsh]', b).onclick = () => shareCanvas(roastStory(r, mode), fn, true);
+      $('[data-rsv]', b).onclick = () => shareCanvas(roastStory(r, mode), fn, false);
+      $$('#rmode [data-m]', b).forEach(x => x.onclick = () => roastDialog(x.dataset.m));
+      $('[data-next]', b).onclick = () => roastDialog(mode);
+      $('[data-x]', b).onclick = () => closeSheet('#dlg');
+    });
+  }
+
+  // Ikon share (3 titik terhubung) & simpan (panah masuk ke wadah) — garis tipis, minimal
+  const IC_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8l7.4-4M8.3 13.2l7.4 4"/></svg>';
+  const IC_SAVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v10.5M7.8 10l4.2 4.2 4.2-4.2"/><path d="M4 14.5v2.8A3.2 3.2 0 0 0 7.2 20.5h9.6a3.2 3.2 0 0 0 3.2-3.2v-2.8"/></svg>';
+  const shareIcons = (a, b) => `<div class="icshare"><button class="icb" ${a} aria-label="Bagikan">${IC_SHARE}</button><button class="icb" ${b} aria-label="Simpan gambar">${IC_SAVE}</button></div>`;
+  /* ---------- Gambar story 1080×1920 untuk dibagikan (WA/IG/TikTok) ---------- */
+  const cssV = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#0f5c4e';
+  const rgba = (hex, a) => { const m = hex.replace('#', ''); const h = m.length === 3 ? m.split('').map(x => x + x).join('') : m; return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`; };
+  const FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,"Noto Color Emoji",sans-serif';
+  function storyBase() {
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const g = c.getContext('2d');
+    g.fillStyle = '#0b0b12'; g.fillRect(0, 0, 1080, 1920);
+    const blob = (x, y, r, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgba(col, a)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(0, 0, 1080, 1920); };
+    const b1 = cssV('--brand'), b2 = cssV('--brand2');
+    blob(160, 260, 760, b2.startsWith('#') ? b2 : '#4fb49c', .6); blob(980, 1720, 700, '#ff5fa2', .38); blob(760, 980, 560, b1.startsWith('#') ? b1 : '#0f5c4e', .45);
+    g.textBaseline = 'alphabetic';
+    return { c, g };
+  }
+  function wrap(g, text, x, y, maxW, lh, align) {
+    g.textAlign = align || 'left';
+    const words = String(text).split(' '); let line = '', yy = y;
+    for (const w of words) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { g.fillText(line, x, yy); line = w; yy += lh; } else line = t; }
+    if (line) { g.fillText(line, x, yy); yy += lh; }
+    return yy;
+  }
+  function rrect(g, x, y, w, h, r, fill, stroke) { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill(); if (stroke) { g.strokeStyle = stroke; g.lineWidth = 2; g.stroke(); } }
+  function storyFooter(g) { g.textAlign = 'center'; g.font = `600 32px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText('🐰 Dompetku · catat duit, glow up finansial', 540, 1850); }
+  function shareCanvas(c, name, share) {
+    c.toBlob(b => { if (b) deliver(b, name, 'image/png', share, true); else toast('Gagal membuat gambar'); }, 'image/png');
+  }
+  function roastStory(r, mode) {
+    const { c, g } = storyBase();
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `200px ${FONT}`; g.fillText(mode === 'roast' ? '🌶️' : '💖', 540, 520);
+    g.font = `800 44px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText(mode === 'roast' ? 'ROAST MY WALLET' : 'HYPE MY WALLET', 540, 640);
+    g.font = `600 40px ${FONT}`; const lw = g.measureText(r.label).width + 70;
+    rrect(g, 540 - lw / 2, 690, lw, 76, 38, 'rgba(255,255,255,.14)', 'rgba(255,255,255,.25)'); g.fillStyle = '#fff'; g.fillText(r.label, 540, 742);
+    rrect(g, 80, 840, 920, 620, 56, 'rgba(255,255,255,.09)', 'rgba(255,255,255,.18)');
+    g.fillStyle = '#fff'; g.font = `800 62px ${FONT}`;
+    const endY = wrap(g, `“${r.text}”`, 540, 960, 800, 82, 'center');
+    g.font = `500 36px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.7)'; g.fillText(`— untuk ${S.ui.name || 'kamu'} · ${periodName()}`, 540, Math.min(1420, endY + 50));
+    g.font = `700 44px ${FONT}`; g.fillStyle = '#fff'; g.fillText(mode === 'roast' ? 'Berani di-roast juga? 🔥' : 'Kamu juga layak di-hype ✨', 540, 1620);
+    storyFooter(g); return c;
+  }
+  function recapStory(R0) {
+    const { c, g } = storyBase();
+    g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.8)'; g.font = `800 40px ${FONT}`; g.fillText('MY MONEY RECAP', 90, 190);
+    g.fillStyle = '#fff'; g.font = `900 104px ${FONT}`; g.fillText(periodName(), 90, 310);
+    g.font = `500 40px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(`${S.ui.name || 'Aku'} · persona ${R0.persona[0]}`, 90, 380);
+    const card = (x, y, w, h, label, val, sub, emoji) => {
+      rrect(g, x, y, w, h, 40, 'rgba(255,255,255,.09)', 'rgba(255,255,255,.16)');
+      g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.7)'; g.font = `600 32px ${FONT}`; g.fillText(label, x + 40, y + 62);
+      if (emoji) { g.fillStyle = '#fff'; g.font = `80px ${FONT}`; g.textAlign = 'right'; g.fillText(emoji, x + w - 36, y + 100); g.textAlign = 'left'; }
+      g.fillStyle = '#fff'; g.font = `900 ${val.length > 13 ? 58 : 70}px ${FONT}`; g.fillText(val, x + 40, y + 150);
+      if (sub) { g.fillStyle = 'rgba(255,255,255,.7)'; g.font = `500 32px ${FONT}`; g.fillText(sub, x + 40, y + 200); }
+    };
+    card(80, 450, 920, 240, 'Total keluar', fmt(R0.T.spend), R0.delta, '💸');
+    card(80, 720, 920, 240, 'Kategori terbesar', R0.top ? R0.top.c.name : '—', R0.top ? `${fmt(R0.top.amt)} · ${pct(R0.top.amt, R0.T.spend)}%` : '', R0.top ? R0.top.c.icon : '');
+    card(80, 990, 445, 240, 'Nabung', fmtShort(Math.max(0, R0.T.savedNet)), R0.T.inc ? `${R0.sr}% pemasukan` : '', '');
+    card(555, 990, 445, 240, 'Hari paling boros', R0.worst ? fmtDay(R0.worst[0]).split(', ')[1] : '—', R0.worst ? fmtShort(R0.worst[1]) : '', '');
+    // vibe tri
+    const vib = [['🏠', 'Primer', R0.T.primer], ['🎉', 'Nongkrong', R0.T.hang], ['🛍️', 'Belanja', R0.T.want]];
+    vib.forEach(([e, l, v], k) => { const x = 80 + k * 313; rrect(g, x, 1260, 294, 220, 36, 'rgba(255,255,255,.09)', 'rgba(255,255,255,.16)'); g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `64px ${FONT}`; g.fillText(e, x + 147, 1345); g.fillStyle = '#fff'; g.font = `800 46px ${FONT}`; g.fillText(fmtShort(v), x + 147, 1410); g.fillStyle = 'rgba(255,255,255,.7)'; g.font = `500 28px ${FONT}`; g.fillText(l, x + 147, 1452); g.fillStyle = '#fff'; });
+    // persona
+    rrect(g, 80, 1510, 920, 260, 40, 'rgba(255,255,255,.12)', 'rgba(255,255,255,.22)');
+    g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `120px ${FONT}`; g.fillText(R0.persona[1], 120, 1690);
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.font = `600 30px ${FONT}`; g.fillText('PERSONA', 290, 1585);
+    g.fillStyle = '#fff'; g.font = `900 60px ${FONT}`; g.fillText(R0.persona[0], 290, 1652);
+    g.fillStyle = 'rgba(255,255,255,.75)'; g.font = `500 30px ${FONT}`; wrap(g, R0.persona[2], 290, 1702, 670, 38);
+    storyFooter(g); return c;
+  }
+
+  /* ---------- Recap ala "Wrapped" ---------- */
+  function recap() {
+    const D = calc(), { T, PT, spendCats } = D;
+    if (!D.list.length) return toast('Belum ada data buat di-recap');
+    const byDay = new Map(); D.outs.forEach(t => byDay.set(t.date, (byDay.get(t.date) || 0) + t.amount));
+    const worst = [...byDay.entries()].sort((a, b) => b[1] - a[1])[0];
+    const top = spendCats[0], sr = T.inc ? pct(Math.max(0, T.savedNet), T.inc) : 0;
+    const persona = sr >= 25 ? ['The Saver', SI(), 'Kamu tipe yang mikir masa depan. Tabunganmu adalah love language-mu.']
+      : T.hang >= T.want && T.hang > T.spend * .15 ? ['The Social Butterfly', '🦋', 'Nongkrong is your cardio. Asal tetap dalam budget ya!']
+      : T.want > T.spend * .2 ? ['The Explorer', '🧳', 'Hidupmu penuh petualangan & checkout. Seimbangkan dengan Dana Liburan.']
+      : top && ['makan', 'minum', 'jajan'].includes(top.cat) ? ['The Foodie', '🍜', 'Perutmu bahagia, dompetmu sabar. Food is life.']
+      : ['The Balancer', '⚖️', 'Pengeluaranmu seimbang. Calm, cool, and budgeted.'];
+    const slides = [
+      `<small>Recap</small><h1>${esc(periodName())}</h1><p>${esc(S.ui.name || 'Kamu')}, ini rangkuman duitmu ✨</p>`,
+      `<small>Total keluar</small><h1 class="num">${fmt(T.spend)}</h1><p>${PT && PT.spend ? `${T.spend > PT.spend ? '▲' : '▼'} ${Math.abs(Math.round((T.spend - PT.spend) / PT.spend * 100))}% dibanding ${esc(prevLabel())}` : `${D.outs.length} transaksi pengeluaran`}</p>`,
+      top ? `<small>Kategori terbesar</small><div class="big-e">${top.c.icon}</div><h1>${esc(top.c.name)}</h1><p class="num">${fmt(top.amt)} · ${pct(top.amt, T.spend)}% pengeluaran</p>` : '',
+      worst ? `<small>Hari paling boros</small><h1>${fmtDay(worst[0])}</h1><p class="num">${fmt(worst[1])} dalam sehari 😮‍💨</p>` : '',
+      `<small>Vibe belanjamu</small><div class="tri"><div><span>🏠</span><b class="num">${fmtShort(T.primer)}</b><em>Primer</em></div><div><span>🎉</span><b class="num">${fmtShort(T.hang)}</b><em>Nongkrong</em></div><div><span>🛍️</span><b class="num">${fmtShort(T.want)}</b><em>Belanja & Liburan</em></div></div>`,
+      `<small>Kamu nabung</small><h1 class="num">${fmt(Math.max(0, T.savedNet))}</h1><p>${T.inc ? `${sr}% dari pemasukan ${sr >= 20 ? '🔥' : '🌱'}` : ''}</p>`,
+      `<small>Persona ${esc(periodName())}</small><div class="big-e">${persona[1]}</div><h1>${persona[0]}</h1><p>${persona[2]}</p>`
+    ].filter(Boolean);
+    const R0 = { T, top, worst, sr, persona, delta: PT && PT.spend ? `${T.spend > PT.spend ? '▲' : '▼'} ${Math.abs(Math.round((T.spend - PT.spend) / PT.spend * 100))}% vs ${prevLabel()}` : `${D.outs.length} transaksi` };
+    
+    let i = 0;
+    const el = document.createElement('div'); el.className = 'recap';
+    const draw = () => {
+      el.innerHTML = `<div class="rc-bars">${slides.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'on' : ''}"></i>`).join('')}</div>
+        <button class="rc-x" aria-label="Tutup">✕</button><div class="rc-slide s${i % 4}">${slides[i]}</div>
+        ${i < slides.length - 1 ? '<div class="rc-hint">Tap kanan buat lanjut →</div>' : shareIcons('data-rshare', 'data-rsave').replace('icshare', 'icshare rc-ic')}`;
+      $('.rc-x', el).onclick = e => { e.stopPropagation(); el.remove(); };
+      const fn = `Dompetku-Recap-${periodName().replace(/\s+/g, '-')}.png`;
+      const sh = $('[data-rshare]', el); if (sh) sh.onclick = e => { e.stopPropagation(); shareCanvas(recapStory(R0), fn, true); };
+      const sv = $('[data-rsave]', el); if (sv) sv.onclick = e => { e.stopPropagation(); shareCanvas(recapStory(R0), fn, false); };
+    };
+    el.onclick = e => { const x = e.clientX / innerWidth; if (x < .3 && i > 0) i--; else if (i < slides.length - 1) i++; else return el.remove(); draw(); };
+    draw(); document.body.appendChild(el);
   }
 
   // Laju pengeluaran bulan berjalan vs target & anggaran kategori
@@ -897,12 +1295,17 @@
   }
   function paceAlert() {
     const [a, b] = periodRange(); if (P.mode === 'all' || today() < a || today() > b) return '';
-    const pi = paceInfo(); if (!pi.items.length) return '';
-    const main = pi.items[0], tx = paceText(main, pi), more = pi.items.slice(1, 3);
-    return `<div class="card pace L${main.L}"><div class="ph">${main.L === 3 ? '🚨' : '⚠️'} ${esc(tx.head)}</div><div class="pb">${esc(tx.body)}</div>
-      ${main.key === 'spend' ? `<div class="pbar"><i style="width:${Math.min(100, main.r * 100)}%"></i><em style="left:${pi.elapsed * 100}%" title="hari ini"></em></div><div class="pleg"><span>Terpakai ${fmtShort(main.spent)} / ${fmtShort(main.target)}</span><span>▲ posisi hari ini</span></div>` : ''}
-      ${more.length ? `<div class="pmore">${more.map(it => `<span>${it.L === 3 ? '🚨' : '⚠️'} ${esc(it.label.replace('Target pengeluaran', 'Total'))} ${Math.round(it.r * 100)}%</span>`).join('')}</div>` : ''}
-      ${pi.top ? `<button class="link" data-gocat="${pi.top.cat}">Lihat ${esc(pi.top.c.name)} →</button>` : ''}</div>`;
+    const pi = paceInfo();
+    // Budget total sudah tampil di kartu saldo ("Aman dipakai"/"Budget habis"); di sini cukup budget per kategori
+    pi.items = pi.items.filter(it => it.key !== 'spend');
+    if (!pi.items.length) return '';
+    const m = pi.items[0], rem = m.target - m.spent;
+    const head = m.key === 'spend' ? (m.L === 3 ? `Budget bulan ini jebol ${Math.round(m.r * 100)}% 🫠` : `Budget bulan ini ${Math.round(m.r * 100)}% kepake 😬`) : `Budget ${m.label} ${Math.round(m.r * 100)}% ${m.L === 3 ? '🫠' : '😬'}`;
+    const sub = m.L === 3 ? `Lewat ${fmtShort(-rem)} · bulan masih ${pi.left} hari` : `Sisa ${fmtShort(rem)} · aman ${fmtShort(rem / pi.left)}/hari · ${pi.left} hari lagi`;
+    return `<div class="card pace L${m.L}">
+      <div class="ph"><span>${esc(head)}</span>${m.cat ? `<button class="link" data-gocat="${m.cat}">Lihat →</button>` : ''}</div>
+      <div class="pbar"><i style="width:${Math.min(100, m.r * 100)}%"></i>${m.key === 'spend' ? `<em style="left:${pi.elapsed * 100}%" title="Posisi hari ini"></em>` : ''}</div>
+      <div class="pleg num"><span>${sub}</span>${pi.items.length > 1 ? `<button class="link" data-info="${esc(pi.items.slice(1).map(it => `${it.label}: ${Math.round(it.r * 100)}% (${fmtShort(it.spent)}/${fmtShort(it.target)})`).join(' · '))}">+${pi.items.length - 1} peringatan lain</button>` : ''}</div></div>`;
   }
   async function checkPaceNotify() {
     if (S.reminder.budgetAlert === false) return;
@@ -925,42 +1328,31 @@
 
   function natureCard(list, T) {
     if (!T.spend) return '';
-    const pp = prevPeriod(); const PT = pp ? totals(txIn(periodRange(pp))) : null;
-    const chg = k => { if (!PT || !PT[k]) return ''; const d = Math.round((T[k] - PT[k]) / PT[k] * 100); return d === 0 ? '= periode lalu' : d > 0 ? `▲ ${d}% vs lalu` : `▼ ${-d}% vs lalu`; };
     const topOf = k => { const m = new Map(); list.forEach(t => { if (t.type === 'out' && !isSaving(t) && natureOf(t) === k) m.set(t.cat, (m.get(t.cat) || 0) + t.amount); });
-      return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, v]) => `${catById('out', c).icon} ${esc(catById('out', c).name)} <b class="num" style="color:var(--ink2)">${fmtShort(v)}</b>`).join(' · '); };
-    const row = k => { const v = T[k]; return `<li class="click" data-nat="${k}"><div class="ic">${NATURE[k].icon}</div><div class="nm">${NATURE[k].long}</div><div class="am num">${fmt(v)}</div>
-      <div class="bar"><b style="width:${Math.max(v ? 2 : 0, v / T.spend * 100)}%;background:${NATURE[k].col}"></b></div><div class="pc">${pct(v, T.spend)}%</div>
-      ${v ? `<div class="sub2">${topOf(k)}${chg(k) ? ` <span class="chg">${chg(k)}</span>` : ''}</div>` : ''}</li>`; };
-    const wantAll = T.hang + T.want;
-    const guide = T.inc > 0 ? `<div class="guide">
-        <div class="gt">Cek pola 50/30/20 <small>(dari pemasukan ${fmtShort(T.inc)})</small></div>
-        <div class="gr"><span>🏠 Kebutuhan</span><b class="num">${pct(T.primer, T.inc)}%</b><small>ideal ≤ 50%</small>${pct(T.primer, T.inc) > 50 ? '<em>⚠ di atas</em>' : '<em class="ok">✓</em>'}</div>
-        <div class="gr"><span>🎉🛍️ Keinginan</span><b class="num">${pct(wantAll, T.inc)}%</b><small>ideal ≤ 30%</small>${pct(wantAll, T.inc) > 30 ? '<em>⚠ di atas</em>' : '<em class="ok">✓</em>'}</div>
-        <div class="gr"><span>${SI()} Tabungan</span><b class="num">${pct(Math.max(0, T.savedNet), T.inc)}%</b><small>ideal ≥ 20%</small>${pct(Math.max(0, T.savedNet), T.inc) < 20 ? '<em>⚠ di bawah</em>' : '<em class="ok">✓</em>'}</div>
-      </div>` : '';
+      return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c]) => catById('out', c).icon).join(''); };
+    const wantAll = T.hang + T.want, sv = Math.max(0, T.savedNet);
+    const chk = (v, lim, le) => (le ? v <= lim : v >= lim) ? '<i class="ok">✓</i>' : '<i class="no">!</i>';
     return `<div class="card">
-      <h2>Sifat pengeluaran</h2>
-      <p class="hint">Total pengeluaran ${fmt(T.spend)} (tanpa setoran tabungan) · ketuk untuk rincian</p>
+      <div class="card-head"><h2>Pola belanja 🧠</h2><b class="num tot">${fmtShort(T.spend)}</b></div>
       <div class="stack">${NKEYS.filter(k => T[k]).map(k => `<span style="flex:${T[k]};background:${NATURE[k].col}"></span>`).join('')}</div>
-      <div class="legend">${NKEYS.map(k => `<span><i style="background:${NATURE[k].col}"></i>${NATURE[k].label} ${pct(T[k], T.spend)}%</span>`).join('')}</div>
-      <ul class="rank nat">${NKEYS.map(row).join('')}</ul>
-      ${guide}
+      <div class="nat3">${NKEYS.map(k => `<button class="n3" data-nat="${k}"><i style="background:${NATURE[k].col}"></i><small>${NATURE[k].icon} ${NATURE[k].label}</small><b class="num">${fmtShort(T[k])}</b><em>${pct(T[k], T.spend)}% · ${topOf(k)}</em></button>`).join('')}</div>
+      ${T.inc > 0 ? `<div class="g503"><span data-info="Pola 50/30/20 dari pemasukan: kebutuhan maks 50%, keinginan maks 30%, tabungan min 20%.">50/30/20 ⓘ</span>
+        <b data-info="Kebutuhan (primer) ${pct(T.primer, T.inc)}% dari pemasukan · ideal maks 50%">🏠 Kebutuhan ${pct(T.primer, T.inc)}%${chk(pct(T.primer, T.inc), 50, true)}</b>
+        <b data-info="Keinginan (nongkrong + belanja & liburan) ${pct(wantAll, T.inc)}% dari pemasukan · ideal maks 30%">🎉 Keinginan ${pct(wantAll, T.inc)}%${chk(pct(wantAll, T.inc), 30, true)}</b>
+        <b data-info="Tabungan bersih ${pct(sv, T.inc)}% dari pemasukan · ideal min 20%">${SI()} Nabung ${pct(sv, T.inc)}%${chk(pct(sv, T.inc), 20, false)}</b></div>` : ''}
     </div>`;
   }
   function targetBlock(kind, actual) {
-    const mult = targetMult();
-    const target = (S.targets[kind] || 0) * mult;
-    const name = kind === 'save' ? 'Tabungan' : 'Pengeluaran';
-    if (!target) return `<button class="tg empty" data-tg="${kind}">${kind === 'save' ? '🎯' : '🧾'} ${name}<span>Ketuk untuk atur target</span></button>`;
+    const target = (S.targets[kind] || 0) * targetMult();
+    const name = kind === 'save' ? '🎯 Nabung' : '🧾 Budget';
+    if (!target) return `<button class="tg empty" data-tg="${kind}">${name}<span>+ Set target</span></button>`;
     const r = actual / target, p = Math.round(r * 100);
-    let cls = '', status = '';
-    if (kind === 'save') { if (r >= 1) { cls = 'done'; status = '✓ Tercapai'; } else status = `kurang ${fmtShort(target - actual)}`; }
-    else { if (r > 1) { cls = 'over'; status = `⚠ lewat ${fmtShort(actual - target)}`; } else if (r >= .8) { cls = 'warn'; status = `● sisa ${fmtShort(target - actual)}`; } else status = `sisa ${fmtShort(target - actual)}`; }
+    const cls = kind === 'save' ? (r >= 1 ? 'done' : '') : (r > 1 ? 'over' : r >= .8 ? 'warn' : '');
+    const st = kind === 'save' ? (r >= 1 ? 'Tercapai ✓' : '') : (r > 1 ? `${p}% ⚠` : '');
     return `<button class="tg ${cls}" data-tg="${kind}">
-      <div class="tgh"><span>${kind === 'save' ? '🎯' : '🧾'} ${name}</span><b class="num">${p}%</b></div>
+      <div class="tgh"><span>${name}</span><b class="num">${st || p + '%'}</b></div>
       <div class="tgbar"><i style="width:${Math.min(100, Math.max(0, r * 100))}%"></i></div>
-      <div class="tgf num"><span>${fmtShort(actual)} / ${fmtShort(target)}</span><span>${status}</span></div>
+      <div class="tgf num"><span>${fmtShort(actual)}/${fmtShort(target)}</span></div>
     </button>`;
   }
   function editTarget(kind) {
@@ -1066,14 +1458,14 @@
     if (t.type === 'init') {
       const c = catById('init', t.cat);
       return `<li class="tx" data-id="${t.id}"><div class="ic">${c.icon}</div>
-        <div class="mid"><div class="c">Saldo awal · ${esc(c.name)}</div><div class="s">Ketuk untuk mengubah saldo awal</div></div>
+        <div class="mid"><div class="c">🏁 ${esc(c.name)}</div><div class="s">Saldo awal</div></div>
         <div class="a num">${fmt(t.amount).replace('Rp ', 'Rp')}</div></li>`;
     }
     if (t.type === 'wd') {
       const p = catById('out', t.cat);
       const sub = [t.source, t.note].filter(Boolean).join(' · ');
       return `<li class="tx" data-id="${t.id}"><div class="ic">↩️</div>
-        <div class="mid"><div class="c">Tarik dari ${esc(p.name)}</div><div class="s">${esc(sub || 'Dipindah ke uang harian')}</div></div>
+        <div class="mid"><div class="c">${esc(p.name)}</div><div class="s">${esc(sub || 'Dipindah ke saldo harian')}</div></div>
         <div class="a num">↺ ${fmt(t.amount).replace('Rp ', 'Rp')}</div></li>`;
     }
     const c = catById(t.type, t.cat);
@@ -1102,19 +1494,19 @@
     const T0 = T;
     const catChip = f.cat ? `<button class="chip on" data-clearcat>${catById(cct, f.cat).icon} ${esc(catById(cct, f.cat).name)} ✕</button>` : '';
     let html = `
-      <div class="toolbar"><input type="search" id="hq" placeholder="Cari kategori, keterangan, catatan…" value="${esc(f.q)}"></div>
+      <div class="toolbar"><input type="search" id="hq" placeholder="🔍 Cari…" value="${esc(f.q)}"></div>
       <div class="chips">
         <button class="chip ${f.type === 'all' ? 'on' : ''}" data-ft="all">Semua</button>
-        <button class="chip ${f.type === 'in' ? 'on' : ''}" data-ft="in">Pemasukan</button>
-        <button class="chip ${f.type === 'out' ? 'on' : ''}" data-ft="out">Pengeluaran</button>
+        <button class="chip ${f.type === 'in' ? 'on' : ''}" data-ft="in">💰 Masuk</button>
+        <button class="chip ${f.type === 'out' ? 'on' : ''}" data-ft="out">💸 Keluar</button>
         <button class="chip ${f.type === 'primer' ? 'on' : ''}" data-ft="primer">🏠 Primer</button>
         <button class="chip ${f.type === 'hang' ? 'on' : ''}" data-ft="hang">🎉 Nongkrong</button>
         <button class="chip ${f.type === 'want' ? 'on' : ''}" data-ft="want">🛍️ Belanja & Liburan</button>
-        <button class="chip ${f.type === 'sav' ? 'on' : ''}" data-ft="sav">Tabungan</button>
+        <button class="chip ${f.type === 'sav' ? 'on' : ''}" data-ft="sav">${SI()} Tabungan</button>
         ${catChip}
       </div>
-      <div class="sumrow num"><span>${list.length} transaksi</span><span>${NATURE[f.type] ? `Total ${fmt(T.spend)}` : `Masuk ${fmtShort(T.inc)} · Keluar ${fmtShort(T.spend)} · Tabung ${fmtShort(T.savedNet)}`}</span></div>`;
-    if (!list.length) return html + `<div class="empty">Tidak ada transaksi${f.q || f.cat || f.type !== 'all' ? ' yang cocok' : ' di periode ini'}.</div>`;
+      <div class="sumrow num"><span>${list.length} transaksi</span><span>${NATURE[f.type] ? `Total ${fmt(T.spend)}` : `Masuk ${fmtShort(T.inc)} · Keluar ${fmtShort(T.spend)}`}</span></div>`;
+    if (!list.length) return html + `<div class="empty">${f.q || f.cat || f.type !== 'all' ? 'Nggak ketemu 🤔' : 'Masih kosong 🌱'}</div>`;
     let cur = '', dayTotal = {};
     list.forEach(t => { if (t.type === 'out' && !isSaving(t)) dayTotal[t.date] = (dayTotal[t.date] || 0) + t.amount; });
     html += '<ul class="txlist">';
@@ -1122,7 +1514,7 @@
       if (t.date !== cur) {
         cur = t.date; const d = new Date(t.date + 'T00:00');
         const lab = t.date === today() ? 'Hari ini' : `${HARI[d.getDay()]}, ${d.getDate()} ${BLN[d.getMonth()]} ${d.getFullYear()}`;
-        html += `<li class="daygrp"><span>${lab}</span><span class="num">${dayTotal[cur] ? 'Keluar ' + fmt(dayTotal[cur]) : ''}</span></li>`;
+        html += `<li class="daygrp"><span>${lab}</span><span class="num">${dayTotal[cur] ? '−' + fmtShort(dayTotal[cur]) : ''}</span></li>`;
       }
       html += txRow(t);
     }
@@ -1143,26 +1535,26 @@
     if (!isMonth || (P.y === now.getFullYear() && P.m === now.getMonth())) {
       const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
       const left = last - now.getDate() + 1;
-      if (totB > totS) daysLeft = ` · aman ${fmt((totB - totS) / left)}/hari untuk ${left} hari tersisa`;
+      if (totB > totS) daysLeft = ` · aman ${fmtShort((totB - totS) / left)}/hari`;
     }
     const row = c => {
       const b = S.budgets[c.id] || 0, s = spent.get(c.id) || 0, r = b ? s / b : 0;
       const cls = r > 1 ? 'over' : r >= .8 ? 'warn' : '';
-      const status = !b ? '' : r > 1 ? `<span class="over">⚠ Lewat ${fmt(s - b)}</span>` : r >= .8 ? `<span class="warn">● Hampir habis · sisa ${fmt(b - s)}</span>` : `<span>Sisa ${fmt(b - s)}</span>`;
+      const status = !b ? '' : r > 1 ? `<span class="over">⚠ Lewat ${fmtShort(s - b)}</span>` : r >= .8 ? `<span class="warn">● Sisa ${fmtShort(b - s)}</span>` : `<span>Sisa ${fmtShort(b - s)}</span>`;
       return `<li class="click" data-bcat="${c.id}">
         <div class="ic">${c.icon}</div><div class="nm">${esc(c.name)}</div>
-        <div class="am num">${b ? `${fmtShort(s)} / ${fmtShort(b)}` : `<span style="color:var(--muted);font-weight:500;font-size:12px">${s ? fmtShort(s) + ' · ' : ''}Atur</span>`}</div>
+        <div class="am num">${b ? `${fmtShort(s)} / ${fmtShort(b)}` : `<span style="color:var(--muted);font-weight:500;font-size:12px">${s ? fmtShort(s) + ' · ' : ''}Set</span>`}</div>
         ${b ? `<div class="prog ${cls}"><b style="width:${Math.min(100, r * 100)}%"></b></div><div class="bstat">${status}<span>${Math.round(r * 100)}%</span></div>` : ''}
       </li>`;
     };
     return `
       <div class="card hero st-${S.ui.hero || 'gradient'}">
-        <div class="lab">Anggaran bulanan · ${mo}</div>
-        <div class="big num">${totB ? fmt(totB - totS) : 'Belum diatur'}</div>
-        <div class="cmp">${totB ? `Terpakai ${fmt(totS)} dari ${fmt(totB)} (${pct(totS, totB)}%)${daysLeft}` : 'Ketuk kategori di bawah untuk memasang batas belanja per bulan.'}</div>
+        <div class="lab">Budget · ${mo}</div>
+        <div class="big num">${totB ? fmt(totB - totS) : 'Belum diset'}</div>
+        <div class="cmp">${totB ? `Terpakai ${fmtShort(totS)} dari ${fmtShort(totB)} (${pct(totS, totB)}%)${daysLeft}` : 'Tap kategori buat set batas per bulan 👇'}</div>
       </div>
       <div class="card">
-        <h2>Batas per kategori</h2><p class="hint">Ketuk untuk mengatur. Batang berubah jingga di 80% dan merah bila terlewati.</p>
+        <h2>Budget per kategori 🎛️</h2>
         <ul class="rank budget">${withB.map(row).join('')}${cats.filter(c => !(S.budgets[c.id] > 0)).map(row).join('')}</ul>
       </div>`;
   }
@@ -1188,30 +1580,32 @@
     let size = 0; try { size = (localStorage.getItem(KEY) || '').length; } catch (e) { }
     return `
       <div class="card">
-        <h2>Ekspor & cadangan</h2><p class="hint">${n} transaksi tersimpan${first ? ` sejak ${first.split('-').reverse().join('/')}` : ''} · ${(size / 1024).toFixed(1)} KB di HP</p>
+        <div class="card-head"><h2>Data 📦</h2><span class="hint0">${n} transaksi · ${(size / 1024).toFixed(0)} KB</span></div>
+        ${(() => { const lb = S.lastBackup, d = lb ? Math.round((new Date(today()) - new Date(lb)) / 864e5) : null;
+          return `<div class="safe-row" data-info="${esc('Datamu tersimpan di HP (bukan di internet) dan aman saat aplikasi di-update. Ada salinan cadangan otomatis + snapshot 7 hari terakhir. File backup tetap disarankan untuk jaga-jaga kalau ganti HP atau hapus data Chrome.')}">
+            <span>🛡️</span><div><b>Data aman saat update</b><small>Auto-cadangan aktif · backup file ${d === null ? 'belum pernah' : d === 0 ? 'hari ini' : d + ' hari lalu'}</small></div><i class="${d === null || d > 30 ? 'warn' : 'ok'}"></i></div>`; })()}
         <ul class="menu">
-          <li data-act="excel"><div class="mi">📗</div><div class="mt"><b>Ekspor ke Excel (.xlsx)</b><small>Transaksi, ringkasan kategori & bulanan</small></div>›</li>
-          <li data-act="backup"><div class="mi">💾</div><div class="mt"><b>Cadangkan data</b><small>Simpan file .json untuk pindah HP / jaga-jaga</small></div>›</li>
-          <li data-act="restore"><div class="mi">📂</div><div class="mt"><b>Pulihkan dari cadangan</b><small>Buka file .json hasil cadangan</small></div>›</li>
+          <li data-act="excel"><div class="mi">📗</div><div class="mt"><b>Ekspor Excel</b><small>File .xlsx siap analisa</small></div>›</li>
+          <li data-act="backup"><div class="mi">💾</div><div class="mt"><b>Backup</b><small>Simpan cadangan (.json)</small></div>›</li>
+          <li data-act="restore"><div class="mi">📂</div><div class="mt"><b>Restore</b><small>Pulihkan dari cadangan</small></div>›</li>
         </ul>
       </div>
       <div class="card">
-        <h2>Pengaturan</h2>
+        <h2>Pengaturan ⚙️</h2>
         <ul class="menu">
-          <li data-act="cat-out"><div class="mi">🧾</div><div class="mt"><b>Kategori pengeluaran</b><small>${S.cats.out.length} kategori · tambah, ubah, hapus</small></div>›</li>
+          <li data-act="cat-out"><div class="mi">🧾</div><div class="mt"><b>Kategori pengeluaran</b><small>${S.cats.out.length} kategori</small></div>›</li>
           <li data-act="cat-in"><div class="mi">💰</div><div class="mt"><b>Kategori pemasukan</b><small>${S.cats.in.length} kategori</small></div>›</li>
-          <li data-act="theme"><div class="mi">🎨</div><div class="mt"><b>Tema & personalisasi</b><small>${S.ui.seasonal ? 'Musiman ' + curSeason().e + ' · ' : ''}${S.ui.theme === 'custom' ? 'Warnaku' : (THEMES[S.ui.theme] || THEMES.hutan).name} · ${{ auto: 'otomatis', light: 'terang', dark: 'gelap' }[S.ui.mode]} · ikon ${SI()}${S.ui.name ? ' · ' + esc(S.ui.name) : ''}</small></div>›</li>
-          <li data-act="init"><div class="mi">🏁</div><div class="mt"><b>Saldo awal</b><small>${(() => { const ii = S.tx.filter(t => t.type === 'init'); return ii.length ? `${fmt(ii.reduce((a, t) => a + t.amount, 0))} · per ${ii[0].date.split('-').reverse().join('/')}` : 'Belum diisi — uang harian & pos tabungan'; })()}</small></div>›</li>
-          <li data-act="reminder"><div class="mi">🔔</div><div class="mt"><b>Notifikasi & pengingat</b><small>${S.reminder.on ? `Aktif · jam ${S.reminder.time} · cek ${S.reminder.mode === 'today' ? 'hari ini' : 'kemarin'}` : 'Mati — ketuk untuk mengatur'}</small></div>›</li>
-          <li data-act="methods"><div class="mi">💳</div><div class="mt"><b>Metode pembayaran</b><small>${esc(S.methods.join(', '))}</small></div>›</li>
-          <li data-act="demo"><div class="mi">🧪</div><div class="mt"><b>Isi data contoh</b><small>Untuk mencoba tampilan dashboard</small></div>›</li>
-          <li data-act="wipe" class="danger"><div class="mi">🗑️</div><div class="mt"><b>Hapus semua data</b><small>Tidak bisa dibatalkan</small></div>›</li>
+          <li data-act="theme"><div class="mi">🎨</div><div class="mt"><b>Tema & tampilan</b><small>${S.ui.style === 'klasik' ? '🤍 Klasik' : '🌌 Aurora'}${S.ui.seasonal ? ' · ' + curSeason().e : ''}${S.ui.name ? ' · ' + esc(S.ui.name) : ''}</small></div>›</li>
+          <li data-act="init"><div class="mi">🏁</div><div class="mt"><b>Saldo awal</b><small>${(() => { const ii = S.tx.filter(t => t.type === 'init'); return ii.length ? `${fmt(ii.reduce((a, t) => a + t.amount, 0))} · per ${ii[0].date.split('-').reverse().join('/')}` : 'Belum diisi'; })()}</small></div>›</li>
+          <li data-act="reminder"><div class="mi">🔔</div><div class="mt"><b>Notifikasi & pengingat</b><small>${S.reminder.on ? `⏰ Pengingat ${S.reminder.time}` : 'Pengingat mati'}${S.reminder.budgetAlert === false ? '' : ' · ⚠️ Peringatan budget aktif'}</small></div>›</li>
+          <li data-act="methods"><div class="mi">💳</div><div class="mt"><b>Metode bayar</b><small>${S.methods.length} metode</small></div>›</li>
+          <li data-act="demo"><div class="mi">🧪</div><div class="mt"><b>Data contoh</b><small>Buat nyobain tampilan</small></div>›</li>
+          <li data-act="wipe" class="danger"><div class="mi">🗑️</div><div class="mt"><b>Hapus semua data</b><small>Permanen, nggak bisa dibatalkan</small></div>›</li>
         </ul>
       </div>
       <div class="card"><h2>Tentang</h2><p class="hint" style="margin:6px 0 0;line-height:1.6">
-        Dompetku bekerja sepenuhnya offline. Data hanya tersimpan di browser HP ini (localStorage) — tidak ada server atau akun.
-        ${storageOk ? '' : '<br><b style="color:var(--crit)">⚠ Penyimpanan lokal tidak tersedia di sini; data akan hilang saat ditutup.</b>'}
-        <br>Tips: cadangkan rutin (mis. sebulan sekali), karena menghapus data browser / uninstall akan menghapus catatan.</p></div>`;
+        🔒 100% offline · data cuma tersimpan di HP ini<br>💾 Rajin backup ya, biar aman
+        ${storageOk ? '' : '<br><b style="color:var(--crit)">⚠ Penyimpanan lokal nggak tersedia</b>'}</p></div>`;
   }
 
   function editCats(type) {
@@ -1281,7 +1675,7 @@
     const isWd = F.type === 'wd';
     const cats = isWd ? S.cats.out.filter(c => !c.saving).concat([{ id: MOVE, icon: '💵', name: 'Pindah ke saldo harian' }]) : S.cats[F.type];
     if (!cats.find(c => c.id === F.cat)) F.cat = null;
-    $('#catLbl').textContent = isWd ? 'Untuk keperluan apa?' : 'Kategori';
+    $('#catLbl').textContent = isWd ? 'Buat apa?' : 'Kategori';
     $('#catGrid').innerHTML = cats.map(c => `<button type="button" class="cat ${c.id === F.cat ? 'on' : ''}" data-c="${c.id}"><span class="e">${c.icon}</span>${esc(c.name)}</button>`).join('');
     $$('#catGrid .cat').forEach(b => b.onclick = () => { F.cat = b.dataset.c; F.nature = F.cat === MOVE ? null : defaultNature(F.cat); $$('#catGrid .cat').forEach(x => x.classList.toggle('on', x === b)); $('#txErr').textContent = ''; $('#methodBox').classList.toggle('hidden', F.cat === MOVE); drawNature(); });
     $('#quickAmt').innerHTML = QUICK[isWd ? 'out' : F.type].map(v => `<button type="button" data-q="${v}">${fmtShort(v)}</button>`).join('');
@@ -1289,7 +1683,7 @@
     $('#wdInfo').classList.toggle('hidden', !isWd);
     drawPots(); drawNature();
     $$('#quickAmt button').forEach(b => b.onclick = () => { $('#fAmount').value = (+b.dataset.q).toLocaleString('id-ID'); });
-    $('#srcLabel').textContent = F.type === 'in' ? 'Sumber (mis. nama kantor, klien, saham)' : 'Keterangan / tempat (opsional)';
+    $('#srcLabel').textContent = F.type === 'in' ? 'Dari siapa? (opsional)' : 'Di mana? (opsional)';
     $('#fSource').placeholder = F.type === 'in' ? 'PT Maju Jaya' : isWd ? 'mis. bengkel, rumah sakit' : 'Warteg Bahari';
     const seen = new Set(), srcs = [];
     S.tx.slice().sort(sortTx).forEach(t => { if ((t.type === F.type || (isWd && t.type === 'out')) && t.source && !seen.has(t.source)) { seen.add(t.source); srcs.push(t.source); } });
@@ -1304,7 +1698,7 @@
     if (!F.nature) F.nature = defaultNature(F.cat);
     box.innerHTML = `<label class="lbl">Sifat pengeluaran</label><div class="seg nat">
       ${NKEYS.map(k => `<button type="button" data-n="${k}" class="${F.nature === k ? 'on' : ''}"><span>${NATURE[k].icon}</span>${NATURE[k].label}</button>`).join('')}</div>
-      <p class="nathint">${{ primer: 'Kebutuhan pokok: makan harian, transport kerja, tagihan, kos.', hang: 'Sosial rutin: ngopi, makan bareng teman, malam minggu.', want: 'Keinginan sesekali: baju/sepatu/aksesori, jalan-jalan, staycation.' }[F.nature] || ''}</p>`;
+      `;
     $$('[data-n]', box).forEach(b => b.onclick = () => { F.nature = b.dataset.n; drawNature(); });
   }
   // Pilihan pos sumber dana (Tabungan / Investasi / Dana Darurat) untuk tab Tarik Tabungan
@@ -1314,7 +1708,7 @@
     if (F.type !== 'wd') return;
     const bal = potBalances($('#fDate').value || today(), F.editing && F.editing.id);
     if (!pots().find(c => c.id === F.pot)) F.pot = (pots().slice().sort((a, b) => (bal.get(b.id) || 0) - (bal.get(a.id) || 0))[0] || {}).id || null;
-    box.innerHTML = `<label class="lbl">Ambil dari</label><div class="potpick">${pots().map(c => `<button type="button" class="pp ${c.id === F.pot ? 'on' : ''}" data-p="${c.id}"><span class="e">${c.icon}</span><span>${esc(c.name)}</span><b class="num">${fmtShort(bal.get(c.id) || 0)}</b></button>`).join('')}</div>`;
+    box.innerHTML = `<label class="lbl">Ambil dari kantong</label><div class="potpick">${pots().map(c => `<button type="button" class="pp ${c.id === F.pot ? 'on' : ''}" data-p="${c.id}"><span class="e">${c.icon}</span><span>${esc(c.name)}</span><b class="num">${fmtShort(bal.get(c.id) || 0)}</b></button>`).join('')}</div>`;
     $$('[data-p]', box).forEach(b => b.onclick = () => { F.pot = b.dataset.p; $('#txErr').textContent = ''; drawPots(); });
   }
   $('#fDate').addEventListener('change', () => fillForm());
@@ -1368,6 +1762,7 @@
     if (rec.method) safeSet('dompetku-lastMethod', rec.method);
     save();
     if (rec.type === 'out') checkPaceNotify();
+    if (rec.type === 'out' || rec.type === 'wd') setTimeout(checkFlameLevelUp, 400);
     toast(F.editing ? 'Perubahan disimpan' : isWd ? `${fmt(amount)} dari ${catById('out', F.pot).name}${useSav ? ' untuk ' + catById('out', F.cat).name : ' dipindah ke saldo harian'}` : `${F.type === 'in' ? 'Pemasukan' : 'Pengeluaran'} ${fmt(amount)} dicatat`);
     if (again) { $('#fAmount').value = ''; $('#fSource').value = ''; $('#fNote').value = ''; F.cat = null; F.nature = null; F.editing = null; fillForm(); $('#fAmount').focus(); }
     else closeSheet('#txSheet');
@@ -1512,13 +1907,13 @@
       await deliver(new Blob([buf], { type: mime }), name, mime, share);
     } catch (e) { console.error(e); toast('Ekspor gagal: ' + e.message); }
   }
-  async function deliver(blob, name, mime, share) {
+  async function deliver(blob, name, mime, share, keep) {
     if (share) {
       try {
         const file = new File([blob], name, { type: mime });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title: name });
-          closeSheet('#dlg'); return;
+          if (!keep) closeSheet('#dlg'); return;
         }
       } catch (e) { if (e.name === 'AbortError') return; }
       toast('Berbagi tidak didukung, file diunduh');
@@ -1527,7 +1922,7 @@
     const a = document.createElement('a'); a.href = url; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    closeSheet('#dlg');
+    if (!keep) closeSheet('#dlg');
     toast(`${name} disimpan ke folder Download`);
   }
 
@@ -1537,8 +1932,9 @@
     dialog(`<h3>💾 Cadangkan data</h3><p>${S.tx.length} transaksi akan disimpan sebagai satu file .json. Simpan di Google Drive / kirim ke diri sendiri agar aman.</p>
       <div class="actions"><button class="btn ghost" data-share>Bagikan…</button><button class="btn primary" data-dl>Unduh</button></div>`, b => {
       const name = `Dompetku_cadangan_${today()}.json`;
-      $('[data-dl]', b).onclick = () => deliver(blob, name, 'application/json', false);
-      $('[data-share]', b).onclick = () => deliver(blob, name, 'application/json', true);
+      const mark = () => { S.lastBackup = today(); save(); if (view === 'more') setTimeout(render, 600); };
+      $('[data-dl]', b).onclick = () => { mark(); deliver(blob, name, 'application/json', false); };
+      $('[data-share]', b).onclick = () => { mark(); deliver(blob, name, 'application/json', true); };
       if (!navigator.canShare) $('[data-share]', b).classList.add('hidden');
     });
   }
@@ -1609,10 +2005,24 @@
     $$('.tx', v).forEach(el => el.onclick = () => { const t = S.tx.find(x => x.id === el.dataset.id); if (t && t.type === 'init') initDialog(); else openTx(t); });
     $$('[data-go]', v).forEach(el => el.onclick = () => { histFilter = { type: el.dataset.type || 'all', cat: null, q: '' }; go(el.dataset.go); });
     $$('.rank li[data-cat]', v).forEach(el => el.onclick = () => { histFilter = { type: el.dataset.type, cat: el.dataset.cat, q: '' }; go('history'); });
-    if (view === 'home') {
+    if (view === 'home' || view === 'stats') {
+      $$('[data-st]', v).forEach(el => el.onclick = () => { statsTab = el.dataset.st; render(); });
+      $$('[data-bcat]', v).forEach(el => el.onclick = () => editBudget(el.dataset.bcat));
+      const rb = $('#recapBtn'); if (rb) rb.onclick = recap;
+      const sb = $('#streakBtn');
+      if (sb) {
+        let lpT = null, lpFired = false;
+        sb.addEventListener('pointerdown', () => { lpFired = false; sb.classList.add('pressing'); lpT = setTimeout(() => { lpFired = true; sb.classList.remove('pressing'); if (navigator.vibrate) navigator.vibrate(25); streakDialog(); }, 550); });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => sb.addEventListener(ev, () => { clearTimeout(lpT); sb.classList.remove('pressing'); }));
+        sb.addEventListener('contextmenu', e => e.preventDefault());
+        sb.addEventListener('click', e => { e.stopPropagation(); if (!lpFired) appreciate(); });
+      }
+      $$('.pleg2 [data-vcat]', v).forEach(el => el.onclick = () => { histFilter = { type: 'out', cat: el.dataset.vcat, q: '' }; go('history'); });
+      $$('[data-cv]', v).forEach(el => el.onclick = () => { S.ui.chartType = el.dataset.cv; save(); render(); });
+      const ro = $('#roastBtn'); if (ro) ro.onclick = () => roastDialog('roast');
       $$('[data-gocat]', v).forEach(el => el.onclick = () => { histFilter = { type: 'out', cat: el.dataset.gocat, q: '' }; go('history'); });
       $$('[data-catat]', v).forEach(el => el.onclick = () => openTx(null, 'out', el.dataset.catat));
-      $$('[data-nospend]', v).forEach(el => el.onclick = () => { if (!S.noSpend.includes(el.dataset.nospend)) S.noSpend.push(el.dataset.nospend); S.noSpend = S.noSpend.filter(d => d >= addDays(today(), -60)); save(); render(); toast('Ditandai: tidak ada pengeluaran'); });
+      $$('[data-nospend]', v).forEach(el => el.onclick = () => { if (!S.noSpend.includes(el.dataset.nospend)) S.noSpend.push(el.dataset.nospend); S.noSpend = S.noSpend.filter(d => d >= addDays(today(), -60)); save(); render(); toast('Ditandai: tidak ada pengeluaran'); setTimeout(checkFlameLevelUp, 300); });
       $$('[data-tg]', v).forEach(el => el.onclick = () => editTarget(el.dataset.tg));
       $$('[data-nat]', v).forEach(el => el.onclick = () => { histFilter = { type: el.dataset.nat, cat: null, q: '' }; go('history'); });
       const wb = $('#wdBtn'); if (wb) wb.onclick = () => openTx(null, 'wd');
@@ -1624,7 +2034,6 @@
       $$('[data-ft]', v).forEach(b => b.onclick = () => { histFilter.type = b.dataset.ft; histFilter.cat = null; render(); });
       const cc = $('[data-clearcat]', v); if (cc) cc.onclick = () => { histFilter.cat = null; render(); };
     }
-    if (view === 'budget') $$('[data-bcat]', v).forEach(el => el.onclick = () => editBudget(el.dataset.bcat));
     if (view === 'more') $$('[data-act]', v).forEach(el => el.onclick = () => {
       const a = el.dataset.act;
       if (a === 'excel') exportDialog();
@@ -1647,7 +2056,7 @@
   function net() {
     const on = navigator.onLine;
     $('#net').classList.toggle('off', !on);
-    $('#netText').textContent = on ? 'Online' : 'Offline';
+    $('#netText').textContent = on ? '' : 'Offline';
   }
   addEventListener('online', net); addEventListener('offline', net);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
@@ -1664,7 +2073,8 @@
   }
   addEventListener('hashchange', handleHash);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (view === 'home') render(); scheduleReminder(); } });
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+  let persisted = false;
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).then(p => { persisted = !!p; }).catch(() => { });
 
   // Tombol kembali Android: tutup lembar yang terbuka dulu
   const startHash = location.hash;
@@ -1678,6 +2088,7 @@
 
   idbGet('pendingNoSpend').then(q => { if (q && q.length) { q.forEach(d => { if (!S.noSpend.includes(d)) S.noSpend.push(d); }); idbPut('pendingNoSpend', []); save(); render(); } });
   load(); applyTheme(); net(); render(); syncReminder(); loadBg();
+  autoRecover(hadLocal).then(() => mirrorNow());
   if (!S.onboarded) { if (S.tx.length) { S.onboarded = true; save(); } else onboarding(); }
   splash();
   // Ganti tema musiman otomatis saat tanggal berganti (aplikasi dibiarkan terbuka)
