@@ -1,0 +1,37 @@
+DOMPETKU — Cara memasang di HP Android
+======================================
+
+Dompetku adalah PWA (Progressive Web App). Setelah dipasang, ia punya ikon di
+layar utama, terbuka layar penuh seperti aplikasi biasa, dan berjalan 100%
+OFFLINE. Semua data tersimpan di HP (tidak dikirim ke server mana pun).
+
+File ini perlu di-hosting SEKALI di alamat HTTPS supaya Chrome mau memasangnya.
+Setelah terpasang, internet tidak dibutuhkan lagi.
+
+LANGKAH (Netlify Drop, gratis, ±3 menit — paling mudah pakai laptop/PC)
+1. Ekstrak file zip ini -> muncul folder "dompet".
+2. Buka https://app.netlify.com/drop dan masuk/daftar (gratis).
+3. Seret folder "dompet" ke halaman itu. Tunggu muncul alamat seperti
+   https://nama-acak.netlify.app  (bisa diganti nama di Site settings).
+4. Di HP Android, buka alamat itu dengan Google Chrome.
+5. Ketuk menu ⋮ -> "Instal aplikasi" / "Tambahkan ke layar utama" -> Instal.
+6. Buka Dompetku dari ikon -> isi nama & saldo awal -> selesai.
+7. Uji: nyalakan mode pesawat, buka aplikasinya — tetap jalan.
+
+Alternatif: GitHub Pages (unggah isi folder "dompet" ke repo, aktifkan Pages).
+
+OPSIONAL — jadikan file APK
+Buka https://www.pwabuilder.com, tempel alamat netlify tadi, pilih
+"Package for stores" -> Android -> unduh, lalu instal APK-nya.
+
+SETELAH TERPASANG
+- Lainnya -> Notifikasi & pengingat: aktifkan & izinkan notifikasi.
+- Pengaturan HP -> Baterai -> Dompetku/Chrome: "Tidak dibatasi" agar
+  pengingat lebih andal.
+- Cadangkan data rutin: Lainnya -> Cadangkan data (file .json).
+- Jangan "Hapus data situs" Chrome untuk alamat tersebut: catatan ikut terhapus.
+
+MEMPERBARUI APLIKASI NANTI
+Unggah ulang folder versi baru ke situs Netlify yang SAMA (Deploys ->
+drag & drop). Data di HP tetap aman; aplikasi memperbarui diri saat dibuka
+dalam keadaan online.

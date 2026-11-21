@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f5c4e">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Dompetku — Catatan Keuangan</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="bgLayer"></div>
+<div id="app">
+  <header class="topbar">
+    <div class="period">
+      <button class="icon-btn" id="prevP" aria-label="Periode sebelumnya">‹</button>
+      <button class="period-label" id="periodLabel"></button>
+      <button class="icon-btn" id="nextP" aria-label="Periode berikutnya">›</button>
+    </div>
+    <div class="net" id="net"><span class="dot"></span><span id="netText">Offline siap</span></div>
+  </header>
+
+  <main id="view"></main>
+
+  <nav class="bottomnav">
+    <button data-v="home" class="on"><svg class="ni" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Beranda</button>
+    <button data-v="history"><svg class="ni" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Riwayat</button>
+    <button class="addbtn" id="addBtn" aria-label="Tambah transaksi">+</button>
+    <button data-v="budget"><svg class="ni" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/></svg>Anggaran</button>
+    <button data-v="more"><svg class="ni" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>Lainnya</button>
+  </nav>
+</div>
+
+<!-- Lembar tambah / ubah transaksi -->
+<div class="sheet-bg" id="txSheet">
+  <form class="sheet" id="txForm" autocomplete="off">
+    <div class="grab"></div>
+    <div class="seg" id="typeSeg">
+      <button type="button" data-t="out" class="on">Pengeluaran</button>
+      <button type="button" data-t="in">Pemasukan</button>
+      <button type="button" data-t="wd">Tarik Tabungan</button>
+    </div>
+    <div class="amount-wrap">
+      <span>Rp</span>
+      <input id="fAmount" inputmode="numeric" placeholder="0" aria-label="Jumlah">
+    </div>
+    <div class="quick" id="quickAmt"></div>
+    <p class="hint" id="wdInfo" style="font-size:12px;color:var(--muted);margin:8px 0 0">Pakai dana Tabungan / Investasi / Dana Darurat. Tercatat sebagai pengeluaran sesuai kategori, saldo pos berkurang, <b>tidak dihitung sebagai pemasukan</b>.</p>
+    <div id="potBox" class="hidden"></div>
+    <label class="lbl" id="catLbl">Kategori</label>
+    <div class="catgrid" id="catGrid"></div>
+    <div id="natureBox" class="hidden"></div>
+    <div class="row2">
+      <div><label class="lbl" for="fDate">Tanggal</label><input type="date" id="fDate" required></div>
+      <div id="methodBox"><label class="lbl" for="fMethod">Metode</label><select id="fMethod"></select></div>
+    </div>
+    <label class="lbl" for="fSource" id="srcLabel">Keterangan / tempat</label>
+    <input id="fSource" maxlength="80" list="srcList">
+    <datalist id="srcList"></datalist>
+    <label class="lbl" for="fNote">Catatan (opsional)</label>
+    <input id="fNote" maxlength="200">
+    <p class="err" id="txErr"></p>
+    <div class="actions">
+      <button type="button" class="btn ghost danger hidden" id="txDel">Hapus</button>
+      <button type="button" class="btn ghost" id="txAgain">Simpan &amp; lagi</button>
+      <button type="submit" class="btn primary">Simpan</button>
+    </div>
+  </form>
+</div>
+
+<!-- Pemilih periode -->
+<div class="sheet-bg" id="periodSheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h3>Tampilkan periode</h3>
+    <div class="seg" id="pmodeSeg">
+      <button type="button" data-m="week">Mingguan</button>
+      <button type="button" data-m="month">Bulanan</button>
+      <button type="button" data-m="year">Tahunan</button>
+      <button type="button" data-m="custom">Custom</button>
+      <button type="button" data-m="all">Semua</button>
+    </div>
+    <div id="customBox" class="hidden">
+      <div class="row2" style="margin-top:12px"><div><label class="lbl" for="cFrom">Dari</label><input type="date" id="cFrom"></div><div><label class="lbl" for="cTo">Sampai</label><input type="date" id="cTo"></div></div>
+      <div class="quick" id="customQuick" style="margin-top:8px"><button type="button" data-q="7">7 hari terakhir</button><button type="button" data-q="30">30 hari terakhir</button><button type="button" data-q="90">90 hari</button><button type="button" data-q="lastm">Bulan lalu</button><button type="button" data-q="payday">Gajian ke gajian (25–24)</button></div>
+    </div>
+    <div class="actions"><button class="btn primary" id="periodOk" type="button">Selesai</button></div>
+  </div>
+</div>
+
+<!-- Dialog umum -->
+<div class="sheet-bg" id="dlg">
+  <div class="sheet" id="dlgBody"></div>
+</div>
+
+<div class="tooltip" id="tip"></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileIn" accept="application/json,.json" class="hidden">
+
+<script src="xlsx.mini.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
