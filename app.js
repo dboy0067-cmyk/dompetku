@@ -986,22 +986,9 @@
     </section>
     ${walletStrip(P.mode === 'all' ? '9999-12-31' : D.range[1])}
 
-    ${reminderBanner()}${paceAlert()}
-
-    ${P.mode === 'all' ? '' : `<div class="grid2">${ringCard('save', Math.max(0, T.savedNet))}${ringCard('spend', T.spend)}</div>`}
-
-    <div class="grid2">${['darurat', 'investasi'].map(id => S.cats.out.find(c => c.id === id && c.saving)).filter(Boolean).map(c =>
-      `<div class="card bp" data-pot="${c.id}"><div class="lab">${c.icon} ${esc(c.name)}</div><div class="v num">${fmtShort(bal.get(c.id) || 0)}</div><div class="d num">${potMov(c.id) || '<span>Belum ada mutasi</span>'}</div></div>`).join('')}</div>
-    <div class="potstrip">${pots().filter(c => !['darurat', 'investasi'].includes(c.id)).map(c => `<button class="pchip" data-pot="${c.id}"><span>${c.icon}</span><small>${esc(c.name)}</small><b class="num">${fmtShort(bal.get(c.id) || 0)}</b></button>`).join('')}
-      <button class="pchip total" data-info="${esc(`Total semua kantong tabungan: ${fmt(D.balTot)}`)}"><span>${SI()}</span><small>Total tabungan</small><b class="num">${fmtShort(D.balTot)}</b></button>
-      <button class="pchip act" id="wdBtn"><span>↩️</span><small>Pakai</small><b>Tabungan</b></button></div>
-
-    ${(() => { const DT = debtTotals(), ac = S.chal.filter(c => c.status === 'on').length, nb = BADGES.filter(b => S.badges[b[0]]).length; return `<div class="grid2 fun">
-      <button class="card funb" id="recapBtn"><span>✨</span><b>Recap</b><small>${esc(periodName())}</small></button>
-      <button class="card funb" id="roastBtn"><span>🌶️</span><b>Roast / Hype</b><small>Jujur & pedas</small></button>
-      <button class="card funb" id="chalBtn"><span>🏆</span><b>Challenge</b><small>${ac ? `${ac} lagi jalan` : 'Tantang dirimu'} · ${nb} badge</small></button>
-      <button class="card funb" id="debtBtn"><span>🤝</span><b>Utang & Split</b><small>${DT.lend || DT.borrow ? [DT.lend ? `📤 ${fmtShort(DT.lend)}` : '', DT.borrow ? `📥 ${fmtShort(DT.borrow)}` : ''].filter(Boolean).join(' · ') : 'Bagi tagihan rame-rame'}</small></button>
-    </div>`; })()}
+    ${reminderBanner()}
+    ${dayCard(D)}
+    ${paceAlert()}
 
     <div class="card">
       <div class="card-head"><h2>Ke mana duitnya? 💸</h2><b class="num tot">${fmtShort(outTotal)}</b></div>
@@ -1010,12 +997,59 @@
         ${cats.length > 5 ? `<button class="link more" data-go="stats">Lihat semua ${cats.length} kategori →</button>` : ''}` : `<div class="empty">Belum ada pengeluaran 🌱</div>`}
     </div>
 
-    <div class="card">
-      <div class="card-head"><h2>Terbaru 🧾</h2><button class="link" data-go="history">Semua →</button></div>
-      <ul class="txlist">${D.list.slice().sort(sortTx).slice(0, 3).map(txRow).join('') || '<div class="empty">Belum ada transaksi</div>'}</ul>
-    </div>`;
+    <div class="slab sec"><span>🎯 Target & tabungan</span></div>
+    ${P.mode === 'all' ? '' : `<div class="grid2">${ringCard('save', Math.max(0, T.savedNet))}${ringCard('spend', T.spend)}</div>`}
+
+    <div class="grid2">${['darurat', 'investasi'].map(id => S.cats.out.find(c => c.id === id && c.saving)).filter(Boolean).map(c =>
+      `<div class="card bp" data-pot="${c.id}"><div class="lab">${c.icon} ${esc(c.name)}</div><div class="v num">${fmtShort(bal.get(c.id) || 0)}</div><div class="d num">${potMov(c.id) || '<span>Belum ada mutasi</span>'}</div></div>`).join('')}</div>
+    <div class="potstrip">${pots().filter(c => !['darurat', 'investasi'].includes(c.id)).map(c => `<button class="pchip" data-pot="${c.id}"><span>${c.icon}</span><small>${esc(c.name)}</small><b class="num">${fmtShort(bal.get(c.id) || 0)}</b></button>`).join('')}
+      <button class="pchip total" data-info="${esc(`Total semua kantong tabungan: ${fmt(D.balTot)}`)}"><span>${SI()}</span><small>Total tabungan</small><b class="num">${fmtShort(D.balTot)}</b></button>
+      <button class="pchip act" id="wdBtn"><span>↩️</span><small>Pakai</small><b>Tabungan</b></button></div>
+
+    <div class="slab sec"><span>✨ Seru-seruan</span></div>
+    ${(() => { const DT = debtTotals(), ac = S.chal.filter(c => c.status === 'on').length, nb = BADGES.filter(b => S.badges[b[0]]).length; return `<div class="grid2 fun">
+      <button class="card funb" id="recapBtn"><span>✨</span><b>Recap</b><small>${esc(periodName())}</small></button>
+      <button class="card funb" id="roastBtn"><span>🌶️</span><b>Roast / Hype</b><small>Jujur & pedas</small></button>
+      <button class="card funb" id="chalBtn"><span>🏆</span><b>Challenge</b><small>${ac ? `${ac} lagi jalan` : 'Tantang dirimu'} · ${nb} badge</small></button>
+      <button class="card funb" id="debtBtn"><span>🤝</span><b>Utang & Split</b><small>${DT.lend || DT.borrow ? [DT.lend ? `📤 ${fmtShort(DT.lend)}` : '', DT.borrow ? `📥 ${fmtShort(DT.borrow)}` : ''].filter(Boolean).join(' · ') : 'Bagi tagihan rame-rame'}</small></button>
+    </div>`; })()}
+`;
   }
 
+  // Pengeluaran 3 hari terakhir (2 hari lalu, kemarin, hari ini) — inti aplikasi pencatat
+  let daySel = null;
+  function dayCard(D) {
+    const td = today(), days = [addD(td, -2), addD(td, -1), td];
+    if (!days.includes(daySel)) daySel = td;
+    const spendOf = d => S.tx.filter(t => t.date === d && t.type === 'out' && !isSaving(t));
+    const info = days.map(d => { const l = spendOf(d), sum = l.reduce((a, t) => a + t.amount, 0), m = new Map();
+      l.forEach(t => m.set(t.cat, (m.get(t.cat) || 0) + t.amount));
+      return { d, sum, n: l.length, top: [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c]) => catById('out', c).icon) }; });
+    // rata-rata harian 30 hari terakhir (atau sejak catatan pertama kalau belum 30 hari, min. 7 hari)
+    const outs30 = S.tx.filter(t => t.type === 'out' && !isSaving(t) && t.date > addD(td, -30) && t.date <= td);
+    const first = outs30.reduce((m, t) => t.date < m ? t.date : m, td), span = Math.max(7, Math.min(30, daysBetween(first, td)));
+    const last30 = outs30.length >= 3 ? outs30.reduce((a, t) => a + t.amount, 0) / span : 0;
+    const ref = D.safe && D.safe.pool > 0 && D.safe.byTarget ? D.safe.per : last30;
+    const mx = Math.max(ref || 0, ...info.map(x => x.sum), 1);
+    const lab = ['2 hari lalu', 'Kemarin', 'Hari ini'];
+    const dshort = s0 => { const x = new Date(s0 + 'T00:00'); return `${HARI[x.getDay()].slice(0, 3)}, ${x.getDate()} ${BLN[x.getMonth()]}`; };
+    const sel = info.find(x => x.d === daySel), list = S.tx.filter(t => t.date === daySel && t.type !== 'init').sort(sortTx);
+    const lvl = x => !x.sum ? 'zero' : ref && x.sum > ref * 1.05 ? 'hi' : 'ok';
+    const noSp = d => S.noSpend.includes(d);
+    return `<div class="slab sec"><span>📆 Pengeluaran harian</span>${ref ? `<button class="link" data-info="${esc(D.safe && D.safe.byTarget && D.safe.pool > 0 ? `Patokan harian = sisa budget dibagi hari tersisa: ${fmt(ref)}/hari` : `Patokan harian = rata-rata pengeluaranmu ${span < 30 ? span + ' hari' : '30 hari'} terakhir: ${fmt(Math.round(ref))}/hari. Set target budget biar patokannya pas.`)}">Patokan ${fmtShort(Math.round(ref))}/hari ⓘ</button>` : ''}</div>
+    <div class="card days3">
+      <div class="d3">${info.map((x, i) => `<button class="d3t ${x.d === daySel ? 'on' : ''} ${lvl(x)} ${i === 2 ? 'today' : ''}" data-day="${x.d}">
+        <small>${lab[i]}</small><em>${dshort(x.d)}</em>
+        <b class="num">${x.sum ? fmtShort(x.sum) : i === 2 ? '—' : noSp(x.d) ? '0 🎉' : '0'}</b>
+        <i class="d3bar"><s style="width:${Math.round(x.sum / mx * 100)}%"></s>${ref ? `<u style="left:${Math.min(100, Math.round(ref / mx * 100))}%"></u>` : ''}</i>
+        <span class="d3ic">${x.top.join('') || (i === 2 && !x.sum ? '✍️' : '✨')}</span></button>`).join('')}</div>
+      <div class="d3sum">${sel.sum ? `<span><b class="num">${fmt(sel.sum)}</b> · ${sel.n} pengeluaran</span>${ref ? `<em class="${lvl(sel)}">${sel.sum > ref * 1.05 ? `▲ ${fmtShort(sel.sum - ref)} di atas patokan` : `✓ ${fmtShort(Math.max(0, ref - sel.sum))} di bawah patokan`}</em>` : ''}`
+        : `<span>${daySel === td ? 'Hari ini belum ada pengeluaran' : noSp(daySel) ? 'No spend day! 🎉' : 'Nggak ada pengeluaran tercatat'}</span>`}</div>
+      <ul class="txlist d3list">${list.slice(0, 5).map(txRow).join('')}</ul>
+      <div class="d3act">${list.length > 5 ? `<button class="link" data-go="history">+${list.length - 5} lainnya →</button>` : '<span></span>'}
+        <button class="d3add" data-addday="${daySel}">+ Catat ${daySel === td ? 'hari ini' : lab[days.indexOf(daySel)].toLowerCase()}</button></div>
+    </div>`;
+  }
   // Tiga tampilan diagram pengeluaran: daftar (bar horizontal), batang berdiri, pie
   function spendChart(cats, total, maxAmt, segs) {
     const type = S.ui.chartType || 'list';
@@ -2457,7 +2491,8 @@
     const wOpts = sel => S.wallets.map(w => `<option value="${w.id}" ${w.id === sel ? 'selected' : ''}>${w.icon} ${esc(w.name)}</option>`).join('');
     box.innerHTML = `<div class="vq-head"><b>${VQ.length} catatan</b><label class="vdate">${dates.length > 1 ? 'Semua:' : '📅'} <input type="date" id="vDate" value="${date}"></label></div>
       ${VQ.map(it => {
-        const c = it.type === 'tf' ? { icon: '⇄', name: 'Pindah saldo' } : catById(it.type, it.cat);
+        const c = it.type === 'tf' ? { icon: '⇄', name: 'Pindah saldo' } : it.type === 'wd' ? { icon: '↩️', name: 'Tarik ' + catById('out', it.cat).name } : catById(it.type, it.cat);
+        const pot = it.fromSav ? catById('out', it.fromSav) : null;
         return `<div class="vi ${it.type}" data-k="${it.k}">
           <div class="vi-top"><span class="vi-ic">${c.icon}</span>
             <input class="vi-src" value="${esc(it.source)}" placeholder="${esc(c.name)}" maxlength="40">
@@ -2465,6 +2500,8 @@
             <button type="button" class="vi-x" aria-label="Hapus">✕</button></div>
           <div class="vi-bot">${it.type === 'tf'
             ? `<select class="vi-w">${wOpts(it.wallet)}</select><span class="vi-arrow">→</span><select class="vi-to">${wOpts(it.to)}</select>`
+            : it.type === 'wd' ? `<span class="vi-tag in">↩️ ${esc(catById('out', it.cat).name)}</span><span class="vi-arrow">→</span><select class="vi-w">${wOpts(it.wallet)}</select>`
+            : pot ? `<span class="vi-tag">💸 Keluar</span><select class="vi-c">${catOpts('out', it.cat)}</select><button type="button" class="vi-pot" data-unpot>dari ${pot.icon} ${esc(pot.name)} ✕</button>`
             : `<span class="vi-tag ${it.type}">${it.type === 'in' ? '💰 Masuk' : '💸 Keluar'}</span><select class="vi-c">${catOpts(it.type, it.cat)}</select><select class="vi-w">${wOpts(it.wallet)}</select>`}</div>
           ${dates.length > 1 || it.date !== today() ? `<label class="vi-day">📅 ${esc(it.date === today() ? 'Hari ini' : it.date === addD(today(), -1) ? 'Kemarin' : fmtDay(it.date))}<input type="date" class="vi-dt" value="${it.date}"></label>` : ''}
         </div>`; }).join('')}
@@ -2475,7 +2512,8 @@
     $$('.vi-c', box).forEach(el => el.onchange = () => { const it = find(el); it.cat = el.value; it.nature = null; $('.vi-ic', el.closest('.vi')).textContent = catById(it.type, it.cat).icon; });
     $$('.vi-w', box).forEach(el => el.onchange = () => { find(el).wallet = el.value; });
     $$('.vi-to', box).forEach(el => el.onchange = () => { find(el).to = el.value; });
-    $$('.vi-tag', box).forEach(el => el.onclick = () => { const it = find(el); it.type = it.type === 'in' ? 'out' : 'in'; it.cat = it.type === 'in' ? 'lain-in' : 'lain-out'; if (!S.cats[it.type].some(c => c.id === it.cat)) it.cat = S.cats[it.type][0].id; it.nature = null; drawVQ(); });
+    $$('[data-unpot]', box).forEach(el => el.onclick = () => { delete find(el).fromSav; drawVQ(); });
+    $$('.vi-tag', box).forEach(el => el.onclick = () => { const it = find(el); if (it.type === 'wd' || it.fromSav) return; it.type = it.type === 'in' ? 'out' : 'in'; it.cat = it.type === 'in' ? 'lain-in' : 'lain-out'; if (!S.cats[it.type].some(c => c.id === it.cat)) it.cat = S.cats[it.type][0].id; it.nature = null; drawVQ(); });
     $$('.vi-x', box).forEach(el => el.onclick = () => { VQ = VQ.filter(x => x !== find(el)); drawVQ(); });
     $('#vDate', box).onchange = e => { VQ.forEach(it => it.date = e.target.value || today()); drawVQ(); };
     $$('.vi-dt', box).forEach(el => el.onchange = () => { find(el).date = el.value || today(); drawVQ(); });
@@ -2487,9 +2525,11 @@
     if (!ok.length) return toast('Belum ada yang bisa disimpan');
     const now = Date.now(); S.vmem = S.vmem || {};
     ok.forEach((it, i) => {
+      if (it.type === 'wd') { S.tx.push({ id: uid(), created: now + i, type: 'wd', cat: it.cat, amount: it.amount, date: it.date, wallet: it.wallet, method: walletOf(it.wallet).name, source: it.source || '', note: '', voice: true }); return; }
       if (it.type === 'tf') { S.tx.push({ id: uid(), created: now + i, type: 'tf', cat: 'tf', amount: it.amount, wallet: it.wallet, to: it.to, date: it.date, note: it.source || '', fee: 0, source: '', voice: true }); return; }
       const rec = { id: uid(), created: now + i, type: it.type, cat: it.cat, amount: it.amount, date: it.date, wallet: it.wallet, method: walletOf(it.wallet).name, source: it.source || '', note: '', voice: true };
       if (it.type === 'out' && !catById('out', it.cat).saving) rec.nature = it.nature || defaultNature(it.cat);
+      if (it.type === 'out' && it.fromSav && !catById('out', it.cat).saving) { rec.fromSav = it.fromSav; delete rec.wallet; rec.method = ''; }
       S.tx.push(rec);
       // belajar dari koreksi kategori: kata di keterangan → kategori pilihan pengguna
       if (it.cat !== it.sug && it.source) it.source.toLowerCase().split(/\s+/).filter(w => w.length > 2).forEach(w => S.vmem[w] = it.type + ':' + it.cat);
@@ -2775,6 +2815,8 @@
       $$('[data-cv]', v).forEach(el => el.onclick = () => { S.ui.chartType = el.dataset.cv; save(); render(); });
       const ro = $('#roastBtn'); if (ro) ro.onclick = () => roastDialog('roast');
       const cb = $('#chalBtn'); if (cb) cb.onclick = () => go('chal');
+      $$('[data-day]', v).forEach(el => el.onclick = () => { daySel = el.dataset.day; render(); });
+      $$('[data-addday]', v).forEach(el => el.onclick = () => openTx(null, 'out', el.dataset.addday));
       const db = $('#debtBtn'); if (db) db.onclick = () => go('debt');
       $$('[data-wal]', v).forEach(el => el.onclick = () => walletDialog(el.dataset.wal));
       const tb = $('#tfBtn'); if (tb) tb.onclick = () => tfDialog(null);

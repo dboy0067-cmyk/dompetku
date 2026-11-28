@@ -8,7 +8,7 @@
   const SLANG = { gopek: 500, seceng: 1000, ceceng: 1000, goceng: 5000, ceban: 10000, goban: 50000, sejuta: 1e6, seribu: 1e3, sepuluh: 10, sebelas: 11, seratus: 100 };
   const SEP_WORDS = new Set(['dan', 'sama', 'terus', 'trus', 'trs', 'lalu', 'plus', 'kemudian', 'serta', 'juga']);
   const UNIT_AFTER = /^(hari|porsi|x|kali|orang|jam|menit|bungkus|gelas|pcs|buah|liter|lembar|biji|cup|botol|bulan|minggu|tahun|kg|gram|persen)$/;
-  const STOP = new Set(['aku', 'saya', 'gue', 'gua', 'gw', 'ane', 'tadi', 'barusan', 'habis', 'abis', 'beli', 'membeli', 'bayar', 'bayarin', 'buat', 'untuk', 'utk', 'pakai', 'pake', 'pakek', 'via', 'lewat', 'di', 'ke', 'yang', 'yg', 'nya', 'sudah', 'udah', 'ini', 'itu', 'rupiah', 'rp', 'harga', 'harganya', 'total', 'totalnya', 'seharga', 'sebesar', 'ada', 'catat', 'catet', 'tolong', 'pengeluaran', 'pemasukan', 'aja', 'saja', 'sih', 'dong', 'deh', 'nih', 'ya', 'kok', 'lho', 'loh', 'tuh', 'kan', 'tu', 'segini', 'sekitar', 'kira', 'kurang', 'lebih', 'keluar', 'keluarin', 'ngeluarin', 'hari', 'kemarin', 'kemaren', 'lusa', 'semalam', 'pagi', 'siang', 'sore', 'malam', 'td', 'pas', 'waktu', 'tanggal', 'lalu', 'yang', 'saldo', 'dapat', 'dapet', 'terima', 'nerima', 'masuk', 'dari', 'dengan', 'dgn', 'per', 'senilai', 'seharga', 'jadi', 'jd', 'kena', 'habisin', 'ngabisin', 'jam', 'porsi', 'bungkus', 'gelas', 'cup', 'botol', 'pcs', 'buah', 'biji', 'kali', 'x']);
+  const STOP = new Set(['halo', 'hai', 'hi', 'oke', 'ok', 'okay', 'eh', 'em', 'hmm', 'anu', 'gini', 'jadi', 'nah', 'terus', 'aku', 'saya', 'gue', 'gua', 'gw', 'ane', 'tadi', 'barusan', 'habis', 'abis', 'beli', 'membeli', 'bayar', 'bayarin', 'buat', 'untuk', 'utk', 'pakai', 'pake', 'pakek', 'via', 'lewat', 'di', 'ke', 'yang', 'yg', 'nya', 'sudah', 'udah', 'ini', 'itu', 'rupiah', 'rp', 'harga', 'harganya', 'total', 'totalnya', 'seharga', 'sebesar', 'ada', 'catat', 'catet', 'tolong', 'pengeluaran', 'pemasukan', 'aja', 'saja', 'sih', 'dong', 'deh', 'nih', 'ya', 'kok', 'lho', 'loh', 'tuh', 'kan', 'tu', 'segini', 'sekitar', 'kira', 'kurang', 'lebih', 'keluar', 'keluarin', 'ngeluarin', 'hari', 'kemarin', 'kemaren', 'lusa', 'semalam', 'pagi', 'siang', 'sore', 'malam', 'td', 'pas', 'waktu', 'tanggal', 'lalu', 'yang', 'saldo', 'dapat', 'dapet', 'terima', 'nerima', 'masuk', 'dari', 'dengan', 'dgn', 'per', 'senilai', 'seharga', 'jadi', 'jd', 'kena', 'habisin', 'ngabisin', 'jam', 'porsi', 'bungkus', 'gelas', 'cup', 'botol', 'pcs', 'buah', 'biji', 'kali', 'x']);
   // [kata kunci, kategori] — frasa lebih panjang diutamakan
   const OUT_KW = [
     ['gofood,go food,grabfood,grab food,shopeefood,shopee food,makan,makan siang,makan malam,sarapan,nasi,bakso,mie,mi ayam,mie ayam,soto,warteg,nasi padang,padang,ayam,geprek,ayam geprek,sate,burger,pizza,kfc,mcd,mekdi,mcdonald,nasgor,nasi goreng,seblak,rendang,pecel,lalapan,gado gado,ketoprak,bubur,sushi,ramen,steak,dimsum,pempek,lontong,rawon,indomie,warung makan,catering,katering,richeese,hokben,solaria', 'makan'],
@@ -62,6 +62,8 @@
     spay: ['shopeepay', 'shopee pay', 'spay']
   };
   const PREP = /(pakai|pake|pakek|via|lewat|dari|ke|saldo|bayar|ewallet|e-wallet|up|topup|isi)\s+$/;
+  const SAVSRC = /\b(?:dari|pakai|pake|pakek|ambil|ambil dari|pakai duit|pake duit|pakai uang|pake uang|tarik|narik)\s+(tabungan|celengan|dana darurat|investasi|dana liburan)\b/;
+  const POT_OF = { tabungan: 'tabungan', celengan: 'tabungan', 'dana darurat': 'darurat', investasi: 'investasi', 'dana liburan': 'danalibur' };
   const TOPUP = /\b(top ?up|isi saldo|ngisi saldo|isi ulang saldo)\b(?!\s+(game|ml|ff|diamond|steam|genshin|pubg|valorant))/;
   const TARIK = /\b(tarik tunai|ambil uang|ambil duit|narik duit|narik uang|tarik uang|tarik duit|ambil di atm|tarik di atm)\b/;
   const DAYS = { minggu: 0, senin: 1, selasa: 2, rabu: 3, kamis: 4, jumat: 5, "jum'at": 5, sabtu: 6 };
@@ -228,9 +230,14 @@
       let desc = it.pre.length ? it.pre.concat(it.post) : it.post;
       const full = it.leading.concat(it.pre, it.post).join(' ');
       let descStr = desc.join(' ');
+      // dibayar pakai uang tabungan / tarik tabungan
+      const sv = full.match(SAVSRC), pot = sv && ctx.cats.out.some(c => c.id === POT_OF[sv[1]] && c.saving) ? POT_OF[sv[1]] : null;
+      if (pot) { const strip = x => x.replace(SAVSRC, ' ').replace(/\s+/g, ' ').trim(); descStr = strip(descStr); desc = descStr ? descStr.split(' ') : []; }
       const isIn = IN_TRIGGER.test(' ' + full + ' ') && !/\b(bayar|beli|kirim|transfer ke|buat)\b/.test(' ' + it.pre.join(' ') + ' ');
       let type = isIn ? 'in' : 'out';
-      let m = matchKw(descStr, type === 'in' ? KW.inn : KW.out) || matchKw(full, type === 'in' ? KW.inn : KW.out);
+      const fullK = pot ? full.replace(SAVSRC, ' ') : full;
+      let m = matchKw(descStr, type === 'in' ? KW.inn : KW.out) || matchKw(fullK, type === 'in' ? KW.inn : KW.out);
+      if (pot && m && ctx.cats.out.some(c => c.id === m.cat && c.saving)) m = null;
       if (type === 'out' && !m && IN_TRIGGER.test(' ' + full + ' ')) { const mi = matchKw(full, KW.inn); if (mi) { type = 'in'; m = mi; } }
       const cat = m ? m.cat : (type === 'in' ? (ctx.cats.in.some(c => c.id === 'lain-in') ? 'lain-in' : ctx.cats.in[ctx.cats.in.length - 1].id) : (ctx.cats.out.some(c => c.id === 'lain-out') ? 'lain-out' : ctx.cats.out[ctx.cats.out.length - 1].id));
       const lw = findWallet(full, ctx.wallets);
@@ -250,6 +257,10 @@
       let words = desc.filter((w, ix) => (!STOP.has(w) || (/^(siang|malam|pagi|sore)$/.test(w) && desc[ix - 1] === 'makan')) && !walletWords.has(w) && !/^\d/.test(w) && !(w in DIG) && !MULT[w] && !['puluh', 'ratus', 'belas', 'se', 'setengah', 'koma'].includes(w) && !(w in DAYS));
       if (type === 'in') { const di = desc.indexOf('dari'); if (di >= 0) words = desc.slice(di + 1).filter(w => !STOP.has(w) && !walletWords.has(w) && !/^\d/.test(w)); }
       let source = cap(words.join(' ').trim()).slice(0, 40);
+      if (pot && type === 'out') {
+        if (!m) return { type: 'wd', cat: pot, amount: it.amount, wallet, date, source: source || 'Tarik tabungan', nature: null, raw: full.trim(), sure: true };
+        return { type: 'out', cat, fromSav: pot, amount: it.amount, wallet, date, source, nature: HANG.test(' ' + full + ' ') ? 'hang' : null, raw: full.trim(), sure: true };
+      }
       const nature = type === 'out' ? (HANG.test(' ' + full + ' ') ? 'hang' : WANT.test(' ' + full + ' ') ? 'want' : null) : null;
       return { type, cat, amount: it.amount, wallet, date, source, nature, raw: full.trim(), sure: !!m };
     });

@@ -878,3 +878,36 @@ html:not(.aurora):not(.dark) #dlg .icb,html:not(.dark) .dd-act .icb{color:var(--
 .vi-arrow{color:var(--muted)}
 .vi-day{position:relative;display:inline-flex;align-items:center;gap:4px;margin-top:8px;font-size:12px;font-weight:600;color:var(--brand);background:var(--brand-soft);border-radius:99px;padding:5px 10px;overflow:hidden}
 .vi-day input{position:absolute;inset:0;opacity:0;padding:0}
+
+/* ================= Pengeluaran 3 hari ================= */
+.slab.sec{margin:18px 4px 8px;font-size:13px;color:var(--ink2)}
+.slab.sec .link{font-weight:600;color:var(--muted)}
+.days3{padding:12px}
+.d3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.d3t{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:18px;padding:10px 10px 9px;color:inherit;font:inherit;cursor:pointer;overflow:hidden;transition:transform .15s,background .2s}
+.d3t:active{transform:scale(.96)}
+.d3t small{font-size:11px;font-weight:700;color:var(--muted)}
+.d3t em{font-style:normal;font-size:10px;color:var(--muted);opacity:.8}
+.d3t b{font-size:19px;font-weight:900;letter-spacing:-.4px;margin-top:4px}
+.d3t.hi b{color:var(--crit)}
+.d3t.zero:not(.today) b{color:var(--good)}
+.d3bar{position:relative;display:block;width:100%;height:5px;border-radius:99px;background:color-mix(in srgb,var(--ink) 9%,transparent);margin:7px 0 6px}
+.d3bar s{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--brand),var(--brand2));text-decoration:none}
+.d3t.hi .d3bar s{background:linear-gradient(90deg,#f59e0b,#ef4444)}
+.d3bar u{position:absolute;top:-3px;width:2px;height:11px;border-radius:2px;background:var(--ink2);opacity:.45;text-decoration:none}
+.d3ic{font-size:14px;letter-spacing:1px;min-height:18px}
+.d3t.on{border-color:transparent;background:linear-gradient(150deg,var(--brand),var(--brand2));color:var(--brand-ink);box-shadow:0 10px 22px -12px var(--brand)}
+.d3t.on small,.d3t.on em{color:inherit;opacity:.85}
+.d3t.on b{color:inherit}
+.d3t.on .d3bar{background:rgba(255,255,255,.25)}.d3t.on .d3bar s{background:currentColor}.d3t.on .d3bar u{background:currentColor;opacity:.7}
+.d3t.on::after{content:"";position:absolute;left:50%;bottom:-1px;width:14px;height:3px;margin-left:-7px;border-radius:3px 3px 0 0;background:currentColor;opacity:.6}
+.d3sum{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 2px 2px;font-size:13px;color:var(--ink2)}
+.d3sum b{color:var(--ink);font-size:14px}
+.d3sum em{font-style:normal;font-size:11px;font-weight:700;border-radius:99px;padding:4px 9px;background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good)}
+.d3sum em.hi{background:color-mix(in srgb,var(--crit) 14%,transparent);color:var(--crit)}
+.d3list{margin-top:6px}
+.d3list:empty{display:none}
+.d3act{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.d3add{border:1px dashed color-mix(in srgb,var(--brand) 55%,transparent);background:var(--brand-soft);color:var(--brand);font-weight:700;font-size:13px;border-radius:99px;padding:8px 14px;cursor:pointer}
+html.dark .d3add,html.aurora .d3add{color:var(--brand2)}
+.vi-pot{flex:1;min-width:0;border:1px dashed var(--line);background:var(--brand-soft);color:var(--ink);border-radius:10px;padding:7px 8px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
