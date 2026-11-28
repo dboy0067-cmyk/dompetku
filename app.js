@@ -1855,7 +1855,7 @@
       S.tx = S.tx.filter(x => x.id !== t.id); save(); render(); toast('Transaksi dihapus');
     });
   };
-  $('#addBtn').onclick = () => openTx(null);
+  $('#addBtn').onclick = null;
 
   /* ================= DOMPET & E-WALLET ================= */
   const walletOf = id => S.wallets.find(w => w.id === id) || S.wallets[0];
@@ -2385,6 +2385,124 @@
     });
   }
 
+
+  /* ================= CATAT PAKAI SUARA / KALIMAT ================= */
+  const IC_MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let VQ = [], vRec = null;
+  function vParse(text) {
+    if (!window.VOICE) return { items: [] };
+    return VOICE.parse(text, { cats: S.cats, wallets: S.wallets, today: today(), defWallet: lastWallet(), mem: S.vmem || {} });
+  }
+  function openVoice(autoStart = true) {
+    VQ = [];
+    dialog(`<div class="vc">
+      <h3>🎙️ Ngomong aja</h3>
+      <button type="button" class="vmic" id="vMic" aria-label="Mulai rekam">${IC_MIC}</button>
+      <div class="vlive" id="vLive">${SR ? 'Tap mic, terus sebut pengeluaranmu' : 'Ketik kayak lagi chat 👇'}</div>
+      <div class="vex" id="vEx">"Makan bakso 15 ribu sama es teh 5 ribu pakai GoPay"</div>
+      <div class="vtype"><input id="vTxt" placeholder="…atau ketik di sini" enterkeyhint="send" autocomplete="off"><button type="button" id="vGo" aria-label="Proses">→</button></div>
+      <div id="vRes"></div>
+    </div>`, bx => {
+      $('#vMic', bx).onclick = () => vRec ? vRec.stop() : startRec();
+      const go = () => { const t = $('#vTxt', bx).value.trim(); if (!t) return; $('#vTxt', bx).value = ''; handleVoiceText(t); };
+      $('#vGo', bx).onclick = go;
+      $('#vTxt', bx).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+      if (!SR) $('#vMic', bx).classList.add('off');
+      if (autoStart && SR && navigator.onLine) setTimeout(startRec, 250);
+      else if (SR && !navigator.onLine) vNote('Rekam suara butuh internet. Ketik aja, atau pakai 🎤 di keyboard HP-mu');
+    });
+    // berhenti merekam kalau lembar ditutup
+    const bg = $('#dlg'); const obs = new MutationObserver(() => { if (!bg.classList.contains('show')) { obs.disconnect(); if (vRec) try { vRec.abort(); } catch (e) { } } }); obs.observe(bg, { attributes: true, attributeFilter: ['class'] });
+  }
+  const vNote = (m, cls) => { const el = $('#vLive'); if (el) { el.textContent = m; el.className = 'vlive' + (cls ? ' ' + cls : ''); } };
+  function startRec() {
+    if (!SR) return vNote('HP ini belum dukung rekam suara di aplikasi. Ketik aja ya 👇');
+    if (!navigator.onLine) return vNote('Rekam suara butuh internet. Ketik aja, atau pakai 🎤 di keyboard HP-mu');
+    let finalTxt = '', gotAny = false;
+    try {
+      vRec = new SR(); vRec.lang = 'id-ID'; vRec.interimResults = true; vRec.continuous = false; vRec.maxAlternatives = 1;
+    } catch (e) { vRec = null; return vNote('Mic nggak bisa dipakai. Ketik aja ya 👇'); }
+    const mic = $('#vMic'); if (mic) mic.classList.add('on');
+    vNote('Dengerin… 👂', 'listen'); const ex = $('#vEx'); if (ex) ex.classList.add('hidden');
+    vRec.onresult = e => {
+      let txt = ''; finalTxt = '';
+      for (let i = 0; i < e.results.length; i++) { txt += e.results[i][0].transcript; if (e.results[i].isFinal) finalTxt += e.results[i][0].transcript; }
+      gotAny = true; vNote(`“${txt}”`, 'heard');
+    };
+    vRec.onerror = e => {
+      const m = { 'not-allowed': 'Izin mic ditolak. Aktifkan izin mikrofon buat Dompetku di pengaturan HP', 'service-not-allowed': 'Izin mic ditolak. Aktifkan izin mikrofon buat Dompetku di pengaturan HP', network: 'Butuh internet buat dengerin suara. Ketik aja ya 👇', 'no-speech': 'Nggak kedengeran apa-apa 🤔 Tap mic & coba lagi', 'audio-capture': 'Mic nggak ketemu. Ketik aja ya 👇' }[e.error];
+      if (m) vNote(m, 'warn');
+    };
+    vRec.onend = () => {
+      vRec = null; const mc = $('#vMic'); if (mc) mc.classList.remove('on');
+      const t = (finalTxt || ($('#vLive') && gotAny ? $('#vLive').textContent.replace(/[“”]/g, '') : '')).trim();
+      if (t) handleVoiceText(t);
+      else if ($('#vLive') && $('#vLive').classList.contains('listen')) vNote('Tap mic & sebut pengeluaranmu');
+    };
+    try { vRec.start(); } catch (e) { vRec = null; vNote('Mic lagi sibuk, coba lagi ya'); }
+  }
+  function handleVoiceText(t) {
+    const r = vParse(t);
+    if (!r.items.length) { vNote(`“${t}” — nominalnya belum ketangkep 🤔 Coba: "kopi 20 ribu"`, 'warn'); return; }
+    r.items.forEach(it => { it.k = uid(); it.sug = it.cat; VQ.push(it); });
+    vNote(`“${t}”`, 'heard');
+    drawVQ();
+  }
+  function drawVQ() {
+    const box = $('#vRes'); if (!box) return;
+    if (!VQ.length) { box.innerHTML = ''; return; }
+    const dates = [...new Set(VQ.map(x => x.date))], date = dates.length === 1 ? dates[0] : today();
+    const catOpts = (type, sel) => S.cats[type].map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${c.icon} ${esc(c.name)}</option>`).join('');
+    const wOpts = sel => S.wallets.map(w => `<option value="${w.id}" ${w.id === sel ? 'selected' : ''}>${w.icon} ${esc(w.name)}</option>`).join('');
+    box.innerHTML = `<div class="vq-head"><b>${VQ.length} catatan</b><label class="vdate">${dates.length > 1 ? 'Semua:' : '📅'} <input type="date" id="vDate" value="${date}"></label></div>
+      ${VQ.map(it => {
+        const c = it.type === 'tf' ? { icon: '⇄', name: 'Pindah saldo' } : catById(it.type, it.cat);
+        return `<div class="vi ${it.type}" data-k="${it.k}">
+          <div class="vi-top"><span class="vi-ic">${c.icon}</span>
+            <input class="vi-src" value="${esc(it.source)}" placeholder="${esc(c.name)}" maxlength="40">
+            <input class="vi-amt num" inputmode="numeric" value="${it.amount.toLocaleString('id-ID')}">
+            <button type="button" class="vi-x" aria-label="Hapus">✕</button></div>
+          <div class="vi-bot">${it.type === 'tf'
+            ? `<select class="vi-w">${wOpts(it.wallet)}</select><span class="vi-arrow">→</span><select class="vi-to">${wOpts(it.to)}</select>`
+            : `<span class="vi-tag ${it.type}">${it.type === 'in' ? '💰 Masuk' : '💸 Keluar'}</span><select class="vi-c">${catOpts(it.type, it.cat)}</select><select class="vi-w">${wOpts(it.wallet)}</select>`}</div>
+          ${dates.length > 1 || it.date !== today() ? `<label class="vi-day">📅 ${esc(it.date === today() ? 'Hari ini' : it.date === addD(today(), -1) ? 'Kemarin' : fmtDay(it.date))}<input type="date" class="vi-dt" value="${it.date}"></label>` : ''}
+        </div>`; }).join('')}
+      <div class="actions"><button type="button" class="btn ghost" data-vmore>${SR ? '🎙️ Tambah' : '✕ Kosongkan'}</button><button type="button" class="btn primary" data-vsave>Simpan ${VQ.length > 1 ? 'semua ' : ''}✓</button></div>`;
+    const find = el => VQ.find(x => x.k === el.closest('.vi').dataset.k);
+    $$('.vi-src', box).forEach(el => el.oninput = () => { find(el).source = el.value; });
+    $$('.vi-amt', box).forEach(el => { moneyInput(el); el.addEventListener('input', () => { find(el).amount = parseMoney(el.value); }); });
+    $$('.vi-c', box).forEach(el => el.onchange = () => { const it = find(el); it.cat = el.value; it.nature = null; $('.vi-ic', el.closest('.vi')).textContent = catById(it.type, it.cat).icon; });
+    $$('.vi-w', box).forEach(el => el.onchange = () => { find(el).wallet = el.value; });
+    $$('.vi-to', box).forEach(el => el.onchange = () => { find(el).to = el.value; });
+    $$('.vi-tag', box).forEach(el => el.onclick = () => { const it = find(el); it.type = it.type === 'in' ? 'out' : 'in'; it.cat = it.type === 'in' ? 'lain-in' : 'lain-out'; if (!S.cats[it.type].some(c => c.id === it.cat)) it.cat = S.cats[it.type][0].id; it.nature = null; drawVQ(); });
+    $$('.vi-x', box).forEach(el => el.onclick = () => { VQ = VQ.filter(x => x !== find(el)); drawVQ(); });
+    $('#vDate', box).onchange = e => { VQ.forEach(it => it.date = e.target.value || today()); drawVQ(); };
+    $$('.vi-dt', box).forEach(el => el.onchange = () => { find(el).date = el.value || today(); drawVQ(); });
+    $('[data-vmore]', box).onclick = () => { if (SR) startRec(); else { VQ = []; drawVQ(); } };
+    $('[data-vsave]', box).onclick = saveVQ;
+  }
+  function saveVQ() {
+    const ok = VQ.filter(it => it.amount > 0 && (it.type !== 'tf' || it.wallet !== it.to));
+    if (!ok.length) return toast('Belum ada yang bisa disimpan');
+    const now = Date.now(); S.vmem = S.vmem || {};
+    ok.forEach((it, i) => {
+      if (it.type === 'tf') { S.tx.push({ id: uid(), created: now + i, type: 'tf', cat: 'tf', amount: it.amount, wallet: it.wallet, to: it.to, date: it.date, note: it.source || '', fee: 0, source: '', voice: true }); return; }
+      const rec = { id: uid(), created: now + i, type: it.type, cat: it.cat, amount: it.amount, date: it.date, wallet: it.wallet, method: walletOf(it.wallet).name, source: it.source || '', note: '', voice: true };
+      if (it.type === 'out' && !catById('out', it.cat).saving) rec.nature = it.nature || defaultNature(it.cat);
+      S.tx.push(rec);
+      // belajar dari koreksi kategori: kata di keterangan → kategori pilihan pengguna
+      if (it.cat !== it.sug && it.source) it.source.toLowerCase().split(/\s+/).filter(w => w.length > 2).forEach(w => S.vmem[w] = it.type + ':' + it.cat);
+    });
+    const keys = Object.keys(S.vmem); if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(k => delete S.vmem[k]);
+    safeSet('dompetku-lastWallet', ok[ok.length - 1].wallet);
+    save(); closeSheet('#dlg'); render();
+    if (ok.some(it => it.type === 'out')) checkPaceNotify();
+    setTimeout(checkFlameLevelUp, 400);
+    const outSum = ok.filter(x => x.type === 'out').reduce((a, x) => a + x.amount, 0);
+    toast(`✅ ${ok.length} catatan tersimpan${outSum ? ` · keluar ${fmtShort(outSum)}` : ''}`, 3000);
+  }
+
   /* ---------- Ekspor Excel ---------- */
   function exportDialog() {
     dialog(`<h3>📗 Ekspor ke Excel</h3><p>Pilih rentang data yang ingin diekspor.</p>
@@ -2726,6 +2844,7 @@
   // Dibuka dari notifikasi: index.html#catat
   function handleHash() {
     if (location.hash === '#catat') { history.replaceState(history.state, '', location.pathname); setTimeout(() => openTx(null, 'out', reminderTarget()), 150); }
+    if (location.hash === '#suara') { history.replaceState(history.state, '', location.pathname); setTimeout(() => openVoice(), 150); }
   }
   addEventListener('hashchange', handleHash);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (view === 'home') render(); scheduleReminder(); } });
@@ -2743,6 +2862,16 @@
   });
 
   idbGet('pendingNoSpend').then(q => { if (q && q.length) { q.forEach(d => { if (!S.noSpend.includes(d)) S.noSpend.push(d); }); idbPut('pendingNoSpend', []); save(); render(); } });
+  // Tombol +: tap = form biasa, tahan = catat pakai suara
+  (() => {
+    const ab = $('#addBtn'); let t = null, fired = false;
+    ab.addEventListener('pointerdown', () => { fired = false; t = setTimeout(() => { fired = true; if (navigator.vibrate) navigator.vibrate(25); openVoice(); }, 500); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => ab.addEventListener(ev, () => clearTimeout(t)));
+    ab.addEventListener('contextmenu', e => e.preventDefault());
+    ab.addEventListener('click', () => { if (!fired) openTx(null); });
+    $('#vOpen').innerHTML = IC_MIC;
+    $('#vOpen').onclick = () => { closeSheet('#txSheet'); openVoice(); };
+  })();
   load(); applyTheme(); net(); render(); syncReminder(); loadBg();
   autoRecover(hadLocal).then(() => mirrorNow());
   if (!S.onboarded) { if (S.tx.length) { S.onboarded = true; save(); } else onboarding(); }
@@ -2750,5 +2879,8 @@
   // Ganti tema musiman otomatis saat tanggal berganti (aplikasi dibiarkan terbuka)
   let lastDay = today(); setInterval(() => { if (today() !== lastDay) { lastDay = today(); applyTheme(); render(); } }, 60000);
   if (startHash === '#catat') setTimeout(() => openTx(null, 'out', reminderTarget()), 150);
+  if (startHash === '#suara') setTimeout(() => openVoice(), 300);
+  // kenalkan fitur suara sekali saja
+  if (S.onboarded && S.tx.length && !S.flags.voiceHint) setTimeout(() => { S.flags.voiceHint = true; save(); toast('🎙️ Baru! Tahan tombol + buat catat pakai suara', 4500); }, 2500);
   if (!storageOk) toast('Penyimpanan lokal tidak tersedia — data hanya sementara');
 })();
